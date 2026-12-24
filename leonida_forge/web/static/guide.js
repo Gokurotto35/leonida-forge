@@ -142,6 +142,7 @@ export async function creditsPage() {
   const s = await get("/api/start");
   return h("div", { class: "read" }, h("h1", null, "Credits"),
     h("p", null, "Leonida Forge " + s.version + " is made by Gokurotto35. It's free software under the GNU General Public License, version 3."),
+    h("p", null, link("https://claude.com", "Claude"), ", Anthropic's AI model, co-wrote the code, the tests and the docs."),
     h("h2", null, "Save Garage"),
     h("p", null, link("https://github.com/NotHGM/save-garage", "Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)")),
     h("p", null, "The names of cars, parts, guns and clothes, the standard builds, and much of what is known about these saves come from Save Garage: Leonida Forge ships its game tables (" + s.tables + "), converted to another format. That makes it a modified version of Save Garage, not the official one. NotHGM doesn't make, check or support it."),

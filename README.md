@@ -104,6 +104,7 @@ from the SaveRift contributors and Neon Tide. The typeface is Barlow by Jeremy T
 [Everything by others, with licenses](third_party/README.md).
 
 Leonida Forge is made by Gokurotto35 and is free software under the [GNU GPL version 3](LICENSE).
+[Claude](https://claude.com), Anthropic's AI model, co-wrote the code, the tests and the docs.
 
 Grand Theft Auto and GTA are trademarks of Take-Two Interactive. This is a fan project. Rockstar Games, Take-Two and Sony
 have nothing to do with it.
