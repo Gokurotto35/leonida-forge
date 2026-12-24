@@ -1,0 +1,12 @@
+# Every kind of edit a recipe can hold (edit the names to your own save; `guns`, `vehicles`, `inventory` list them).
+# All lines are applied in order to one copy of the save; if one fails, nothing is written.
+bank max
+fill
+item Jason Zombix 5
+gun-kit Jason "Girardi ES9" "Duval Signature ES9"
+gun-fit Jason "Girardi ES9" "accs:Brighthour Compact"
+plate Tempesta "ARE LYN"
+# experimental (not yet tested on a PS5):
+car-part Tempesta rims "7 Spoke Donk Rims"
+clock 09:30
+# position -1673.5 -2181.1 5.4

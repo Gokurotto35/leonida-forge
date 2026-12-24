@@ -1,0 +1,7 @@
+{
+ "from": "Save Garage by NotHGM, https://github.com/NotHGM/save-garage",
+ "version": "1.68.0",
+ "commit": "d0eb3fd",
+ "license": "GPL-3.0 with the additional terms in third_party/save-garage/NOTICE",
+ "changed": "Selected tables only, trimmed to the fields Leonida Forge uses and converted from Python to JSON by tools/build_gamedata.py on 2026-12-24."
+}

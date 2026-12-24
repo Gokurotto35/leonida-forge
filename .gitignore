@@ -1,0 +1,16 @@
+# Saves hold a PlayStation account ID: never commit or share them
+samples/*
+!samples/README.md
+*SARC[0-9][0-9][0-9][0-9]*
+sdimg_*
+SAVEDATA*
+*_dec.zip
+*_enc.zip
+.leonida_history/
+
+out/
+dist/
+__pycache__/
+*.pyc
+*.tmp
+.venv/

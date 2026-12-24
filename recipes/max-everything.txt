@@ -1,0 +1,4 @@
+# Leonida Forge recipe: top everything up to what the game keeps.
+# Use: python -m leonida_forge apply SAVE recipes\max-everything.txt -o out\SARC0002
+bank max
+fill

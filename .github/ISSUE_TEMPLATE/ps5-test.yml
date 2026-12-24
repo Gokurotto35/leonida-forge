@@ -1,0 +1,32 @@
+name: I tested an edit on a PS5
+description: Tell us how an untested edit did in the game
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. This is how edits get their "tested on a PS5" mark. **Please don't attach a save.** It holds your PlayStation account ID.
+  - type: input
+    id: edit
+    attributes:
+      label: Which edit?
+      placeholder: Added a Comet S2 to a garage
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did it show in the game?
+      options: ["Yes", "Partly", "No, but the save loaded", "The save didn't load"]
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: What did you see?
+      description: For example, was it still there after you saved in the game and loaded again?
+  - type: input
+    id: versions
+    attributes:
+      label: Leonida Forge version, game version, PS5 firmware
+    validations:
+      required: true

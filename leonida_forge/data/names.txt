@@ -1,0 +1,8 @@
+# Names whose joaat hash is confirmed in a real GTA VI save. One per line, exact spelling.
+# The hash is case-sensitive: write each name exactly as the game spells it.
+vehicles
+id
+rotation
+score
+unlock
+flags

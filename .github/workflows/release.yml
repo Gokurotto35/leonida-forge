@@ -1,0 +1,26 @@
+# A tag like v1.0.0 makes a release with the Windows zip. The tag has to match __version__ in leonida_forge/__init__.py.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: test "v$(python -c 'import leonida_forge; print(leonida_forge.__version__)')" = "$GITHUB_REF_NAME"
+      - run: python -m unittest discover -s tests
+      - run: python tools/build_windows_zip.py --out dist | tee build.txt
+      - name: Release notes, from the changelog
+        run: |
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+          printf '\n**Windows:** download the zip, unpack it and double-click **Start Leonida Forge**.\n\n%s\n' "$(tail -1 build.txt)" >> notes.md
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "Leonida Forge ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

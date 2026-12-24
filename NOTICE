@@ -1,0 +1,18 @@
+Leonida Forge
+Copyright (C) 2026 Gokurotto35
+
+Leonida Forge is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License version 3 (see LICENSE). It comes with no warranty.
+
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)
+
+Leonida Forge includes a changed copy of Save Garage's game tables (leonida_forge/data/game). It is a modified version of
+Save Garage and not the official one; NotHGM doesn't make, check or support it. The additional terms in
+third_party/save-garage/NOTICE apply to that material and stay with it.
+
+It also includes work by the SaveRift contributors (Apache License 2.0), Neon Tide (GPL-3.0-or-later), earthonion's
+GarlicTransfer (GPL-3.0) and the Barlow typeface (SIL Open Font License 1.1). third_party/README.md says what comes from
+where, and their licences are next to it.
+
+Grand Theft Auto and GTA are trademarks of Take-Two Interactive. Leonida Forge is a fan project. Rockstar Games, Take-Two
+Interactive and Sony Interactive Entertainment did not make it, approve it or endorse it.

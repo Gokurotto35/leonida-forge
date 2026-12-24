@@ -1,0 +1,34 @@
+name: Something went wrong
+description: An edit failed, a save didn't load, or the page misbehaved
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please don't attach a save or a zip with one.** It holds your PlayStation account ID.
+        Trouble moving a save to or from the PS5? The [README](../blob/main/README.md#if-something-goes-wrong) lists the usual error codes.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead. The exact words of an error help a lot.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Leonida Forge version
+      description: It's on the Credits page
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game version and PS5 firmware
+      description: Only if the save went to a PS5
+  - type: checkboxes
+    id: nosave
+    attributes:
+      label: Before you post
+      options:
+        - label: There is no save, account ID or PlayStation name in this issue
+          required: true
