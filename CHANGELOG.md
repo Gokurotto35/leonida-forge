@@ -1,5 +1,10 @@
 # Changes
 
+## Next version
+
+- Tested on a PS5: adding a car, getting a garage, a spoiler and brake calipers, a gun finish the character didn't own, and
+  adding every attachment at once. [What we saw](docs/PS5-TESTS.md)
+
 ## 1.0.2
 
 **If you used "Own every garment", "Own every gun" or "Own every attachment" in an older version, open that save again.**

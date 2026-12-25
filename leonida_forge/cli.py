@@ -696,8 +696,7 @@ def cmd_car_part(a) -> int:
     if old == new:
         print("%s already has %s; nothing written" % (car.model_label, new))
         return 0
-    print("%s %s: %s -> %s%s   (EXPERIMENTAL, not tested on a PS5)" % (car.model_label, label, old, new,
-                                                                     " (and its shop row)" if row else ""))
+    print("%s %s: %s -> %s%s" % (car.model_label, label, old, new, " (and its shop row)" if row else ""))
     return _write_out(s, a)
 
 
@@ -904,7 +903,7 @@ def cmd_properties(a) -> int:
         for c in cs:
             print("  %08x  %-34s %-11s %s" % (c["id"], c["label"][:34], c["kind"],
                   "only with --experimental: " + c["why"] if c["experimental"] else "sold by Vice City Real Estate"))
-        print("\ngive: properties SAVE --give <id|all> (EXPERIMENTAL: not tested on a PS5 by anyone yet)")
+        print("\ngive: properties SAVE --give <id|all> (tested on a PS5 with one garage)")
         return 0
     ids = [c["id"] for c in cs if not c["experimental"]] if a.give == ["all"] else [int(x, 16) for x in a.give]
     for pid in ids:

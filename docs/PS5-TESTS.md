@@ -1,7 +1,8 @@
 # What's tested on a PS5
 
-Leonida Forge marks every edit with a dot. This page says what is behind each one. All our tests ran on a retail PS5
-without a jailbreak, firmware 14.40, GTA VI 1.003.000. The full log is in [lab/PS5-LOG.md](lab/PS5-LOG.md).
+Leonida Forge marks every edit with a dot. This page says what is behind each one. All our tests ran on one
+retail PS5, firmware 14.40, GTA VI 1.003.000. Up to 11 December it had no jailbreak and the saves went through
+GarlicTransfer. Since 25 December it has one, and they go through Garlic SaveMgr. The full log is in [lab/PS5-LOG.md](lab/PS5-LOG.md).
 
 ## Tested on a PS5
 
@@ -19,6 +20,13 @@ A real PS5 loaded a save with the edit, and it showed in the game.
 | Garments, hair, a tattoo, a new gun part | 11 Dec 2026 | in the wardrobes and wearable, and still there after saving again |
 | Every garment in every color | 11 Dec 2026 | 2,121 more garments, shown as owned |
 | That same save, played on | 11 to 25 Dec 2026 | still fine after two weeks |
+| Adding a car | 25 Dec 2026 | a '96 Infernus with the plate LEO FRG, in its garage and driven out |
+| Getting a garage | 25 Dec 2026 | Diablo Roofing on the map as owned, and it works |
+| A spoiler and brake calipers | 25 Dec 2026 | a race wing and hot pink calipers on a Tempesta |
+| A finish the character didn't own yet | 25 Dec 2026 | Spangled Vatra for Lucia, Little Friend W-10 for Jason |
+| Every attachment the game has room for, on all their guns | 25 Dec 2026 | 393 added. The gun shop opens the guns, and the spare parts can be fitted there |
+
+The five edits of 25 December were in one save, and were all still there after saving in the game and loading again.
 
 ## Writes the same data as Save Garage's PS5-tested edit
 
@@ -37,11 +45,7 @@ We made the same edit with Leonida Forge and with Save Garage on the same save a
 These pass every check we have, but no PS5 has loaded them. Send an unedited copy of your save in another slot along
 with one of these.
 
-- Adding a car. It matches Save Garage's except that we leave out five wear rows the game never writes for a parked car
-- Car parts other than rims
-- Getting a garage
-- Adding many attachments at once (the same rows Save Garage writes for them), and putting on a finish the character
-  doesn't own yet
+- Car parts other than rims, spoilers and brake calipers. They are written the same way
 - The repairs in Quick edits. They write the same bytes as Save Garage's own, except where attachments come off
 - Guns from the "less sure" list, and thrown weapons
 - Clearing an outfit

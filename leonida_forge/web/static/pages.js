@@ -112,7 +112,7 @@ function carsPage(d) {
   const owned = d.groups.filter((g) => g.cars.length || g.addable || g.gone);
   const give = (p) => row(h("h3", null, p.name), btn("Get it", (b) => act(b, "property_give", { id: p.id }), { key: "prop/" + p.id, "aria-label": "Get " + p.name }));
   return [
-    legend(["yes", "Tested on a PS5: plates and rims"], ["same", TEST.same + ": removing trackers"], ["no", "Not tested on a PS5 yet: adding cars, other parts, and getting a garage"]),
+    legend(["yes", "Tested on a PS5: adding a car, getting a garage, plates, rims, a spoiler and brake calipers"], ["same", TEST.same + ": removing trackers"]),
     owned.some((g) => g.addable) ? null : h("p", { class: "soft gap-l" }, "Every garage spot is taken. Get another garage below to add a car."),
     owned.map((g) => h("section", { class: "garage" }, h("div", { class: "garage-head" }, h("h2", null, g.name),
       g.spots !== null && !g.gone && h("span", { class: "small soft" }, g.free ? g.free + " of " + count(g.spots, "spot") + " free" : "full")),
@@ -167,7 +167,7 @@ function gunsPage(d) {
         w.partsMissing ? row([h("h3", null, "Attachments for " + NAME[who] + "'s guns"), h("p", { class: "soft" }, count(w.partsMissing, "attachment") + " to add, as many as the game keeps on a gun. The first one in an empty slot goes on."), test(d.status.gun_parts)],
           btn("Add them", (b) => act(b, "gun_parts", { who }), { quiet: false, key: "gunparts" })) : null),
       block(NAME[who] + "'s guns", "Open one to change its finish or fit other parts.",
-        legend(["yes", "Tested on a PS5: a finish " + NAME[who] + " owns, and owned parts"], ["no", "Not tested on a PS5 yet: a finish " + NAME[who] + " doesn't own"]),
+        legend(["yes", "Tested on a PS5: finishes, and fitting owned parts"]),
         w.guns.length ? h("div", { class: "rows" }, w.guns.map((g) => gunFold(who, g, d))) : h("p", { class: "soft" }, NAME[who] + " has no guns yet.")),
       unsure && h("section", { class: "block" }, fold("unsure/" + who, h("h3", null, "Guns we're less sure about"),
         h("p", { class: "soft" }, "We don't have a copy of these the game itself wrote, so their parts may be wrong."), h("div", { class: "gap-l" }, unsure)))];

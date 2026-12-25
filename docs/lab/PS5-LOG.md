@@ -84,3 +84,18 @@ tracker blinks red, and the police that chase it lose the trail.
 Two transfers failed that evening with NW-102235-3 at 0%. Both had the `Player` file in them; without it the same save
 went through at once, and again an hour later. The game then starts with its default settings, since the settings file
 wasn't sent either.
+
+## Confirmed on PS5 (25 Dec 2026): added car, garage, car parts, new finishes, bulk attachments, slot 5
+
+First save sent without GarlicSaves or a Data Transfer: the PS5 (14.40) is jailbroken now, and Garlic SaveMgr
+(v2.0.8) downloaded slot 0 and imported the edited copy as a new slot 5 ("Import complete (new)"). SaveMgr's decrypted
+download still has the game's own ASAV layer on it and no chives.dat, so Leonida Forge can't open it as it is; it was
+unwrapped first. On import SaveMgr rebuilds that layer from chives.dat.
+
+In one save: Diablo Roofing, a '96 Infernus in Thompson Court Garage (plate LEO FRG), a race wing and hot pink calipers
+on a Tempesta, Spangled Vatra on Lucia's BZI Vatra, Little Friend W-10 on Jason's Wortham W-10, 393 attachments (190
+Lucia, 203 Jason) and a fill. All of it showed, no crash in the gun shop, and spares (Heavy barrel, Competition trigger,
+15-round magazine) could be fitted there. Saved in the game, closed, loaded again: all kept.
+
+Seen on the way: Lucia's Scorpio Nipper .38 has a micro optic marked as fitted beside its Standard slide, and the gun
+shop didn't show it. Jason's has the same optic with the Tactical slide. Not checked yet: whether the optic needs that slide.

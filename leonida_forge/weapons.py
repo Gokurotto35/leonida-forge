@@ -11,7 +11,7 @@ A shop purchase adds a part row under the kit and moves the equipped mark to it 
 
 So fitting another part the character already owns, or switching the gun to another kit it owns, is only moving that
 mark between rows that are there: no row is added or removed, and the save keeps the shape the game writes when you
-change parts in the gun shop. Not yet tested on a PS5.
+change parts in the gun shop. Tested on a PS5 (9 Dec 2026).
 """
 
 from __future__ import annotations

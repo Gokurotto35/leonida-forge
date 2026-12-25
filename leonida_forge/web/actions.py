@@ -28,13 +28,13 @@ ERRORS = (ActionError, edits.EditError, properties.PropertyError, cars.CarError,
 
 STATUS = {
     "bank": "yes", "bank_extra": "no", "fill": "yes", "item": "yes",
-    "plate": "yes", "car_part": "yes", "tracker_remove": "same", "car_add": "no", "property_give": "no",
-    "gun_add": "same", "gun_parts": "no", "gun_finish": "no", "gun_kit": "yes", "gun_fit": "yes",
+    "plate": "yes", "car_part": "yes", "tracker_remove": "same", "car_add": "yes", "property_give": "yes",
+    "gun_add": "same", "gun_parts": "yes", "gun_finish": "yes", "gun_kit": "yes", "gun_fit": "yes",
     "clothes_all": "yes", "garment_add": "yes", "hair": "yes", "tattoo": "yes",
     "outfit_save": "same", "outfit_build": "same", "outfit_clear": "no",
     "clock": "no", "position": "no", "stat": "no", "recipe": "", "fix_guns": "no", "fix_clothes": "no", "fix_longarms": "no",
 }
-NOTE = {"car_part": "Rims are tested on a PS5. Other parts work the same way but aren't tested yet."}
+NOTE = {"car_part": "Rims, a spoiler and brake calipers are tested on a PS5. The other parts work the same way."}
 
 
 def status(action: str) -> dict:

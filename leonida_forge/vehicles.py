@@ -252,7 +252,7 @@ def set_plate(save: Jsav, record_id: int, text: str) -> tuple[str, str, int]:
     return old_text, new.decode(), dropped
 
 
-# ---------------------------------------------------------------- parts (EXPERIMENTAL: not tested on a PS5)
+# ---------------------------------------------------------------- parts (rims, a spoiler and calipers tested on a PS5)
 # A fitted part is a word in the build (TLV 1). For a part bought at the mod shop the game also writes a row under the
 # car, holding the part's shop item at slotid_vmod_<model>_base_<slot> (our Tempesta: rims, wheel size, spoiler finish
 # and engine stage each have one). Swapping a part changes the word and, when such a row exists, that row's ItemId to
