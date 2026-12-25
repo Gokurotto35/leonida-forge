@@ -121,6 +121,7 @@ export async function helpPage() {
   const s = await get("/api/start");
   return h("div", { class: "read" }, h("h1", null, "Help"),
     h("p", null, "Leonida Forge edits GTA VI story saves from a PS5. A PS5 keeps its saves encrypted, so getting one out and back in takes two other tools: GarlicTransfer copies it, and GarlicSaves, a free service run by volunteers, decrypts and encrypts it."),
+    h("p", null, "GarlicTransfer only works while the PS5 has the latest system software and nothing blocks its connection to Sony. If you keep a PS5 on an older version, it can't copy your saves."),
     h("h2", null, "Get your save off the PS5"),
     steps([h("b", null, "Install GarlicTransfer"), " from ", link(GARLIC, "its page on GitHub"), " and sign in to GarlicSaves when it asks. Your PS5 and PC need to be on the same network."],
       [h("b", null, "Download every GTA VI save"), " under PS5 to PC, not only the one you want to edit. Put a copy of them somewhere safe: this is your way back if anything goes wrong."],

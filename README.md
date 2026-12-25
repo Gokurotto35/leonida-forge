@@ -41,6 +41,9 @@ Each edit is marked **tested on a PS5**, **writes the same data as Save Garage's
 A PS5 encrypts its saves. Two other free tools handle that: [GarlicTransfer](https://github.com/earthonion/GarlicTransfer)
 copies saves between the PS5 and a PC, and GarlicSaves, a service run by volunteers, decrypts and encrypts them.
 
+GarlicTransfer only works while the PS5 has the latest system software and nothing blocks its connection to Sony. If you
+keep a PS5 on an older version, it can't copy your saves.
+
 **Off the PS5**
 
 1. Install GarlicTransfer and sign in to GarlicSaves when it asks. The PS5 and the PC need to be on the same network.
