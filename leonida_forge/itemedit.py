@@ -47,7 +47,7 @@ def find_item(text: str) -> set[int]:
         if name.lower() == t.lower():
             hits.add(h)
     for h, lim in limits.BY_ITEM.items():
-        if lim.label.lower() == t.lower() or lim.name == t:
+        if t and t.lower() in (lim.label.lower(), lim.name):
             hits.add(h)
     return hits
 

@@ -1,9 +1,11 @@
 """Money, items, stats, the clock and lists of edits."""
 
 import unittest
+from unittest import mock
 
 import made_up
-from leonida_forge import edits, itemedit, limits, money, moneyedit, stats, world
+from leonida_forge import demo, edits, health, itemedit, limits, money, moneyedit, stats, world
+from leonida_forge.jsav import Jsav
 
 
 class MoneyTest(unittest.TestCase):
@@ -53,6 +55,25 @@ class ItemTest(unittest.TestCase):
         for r in itemedit.carried(t):
             self.assertEqual(int(r.quantity), limits.for_item(r.item).most)
         self.assertEqual(itemedit.fill(t), [])
+
+
+class LimitsTest(unittest.TestCase):
+    def test_what_a_ps5_kept(self):
+        """Save Garage 1.69.0 wrote 99 of each and 9,999 rounds, and read back what a PS5 made of it."""
+        kept = {"Driip Vape": 3, "Joint": 3, "Vitality Manifestick": 10, "Pure Manifestick": 10, "Coke Baggie": 5,
+                "RPG ammo": 5, "Speargun ammo": 10, "Flare gun ammo": 6, "Grenade launcher ammo": 12, "Coil Shocker charge": 12}
+        self.assertEqual({x.label: x.most for x in limits.all_limits() if x.label in kept}, kept)
+
+    def test_every_item_is_listed_once(self):
+        self.assertEqual(len(limits.BY_ITEM), len(limits.all_limits()))
+
+    def test_an_item_nobody_knows_the_internal_name_of(self):
+        self.assertEqual(itemedit.find_item("Coke Baggie"), {0x86C4F67D})
+        self.assertEqual(itemedit.find_item(""), set())
+        with mock.patch.dict(demo.CARRIED, {"jason": (("Coke Baggie", 1), ("Driip Vape", 3), ("Joint", 2))}):
+            s = Jsav.parse(demo.build().build())
+        self.assertEqual({(c.limit.label, c.old, c.new) for c in itemedit.fill(s, "Jason")}, {("Coke Baggie", 1, 5), ("Joint", 2, 3)})
+        self.assertEqual([f.text for f in health.check(made_up.again(s)) if f.area == "limits"], [])
 
 
 class ListOfEditsTest(unittest.TestCase):

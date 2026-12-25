@@ -143,7 +143,7 @@ def _character(inv: _Inventory, who: str) -> dict:
                 inv.add(MAIN, h, int(e["s"], 16), kit)
                 break
         guns.append(gun)
-    by_label = {lim.label: joaat(lim.name) for lim in limits.all_limits()}
+    by_label = {lim.label: lim.item for lim in limits.all_limits()}
     for text, qty in CARRIED[who]:
         inv.add(MAIN, by_label[text], joaat("slotid_ammo" if "ammo" in text else "slotid_pocket"), me, qty)
     return {"hair": hair, "owned": [int(e["id"], 16) for e in owned], "worn": [int(e["id"], 16) for e in worn], "guns": guns}

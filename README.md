@@ -10,7 +10,7 @@ your garages. The PS5 doesn't need a jailbreak.
 
 ## Get it
 
-**Windows:** download `Leonida-Forge-1.0.0-Windows.zip` from the [latest release](../../releases/latest), unpack it and
+**Windows:** download the Windows zip from the [latest release](../../releases/latest), unpack it and
 double-click **Start Leonida Forge**. It opens in your browser. There is nothing to install.
 
 Windows may warn you that it doesn't know the file, because it isn't signed. Choose **More info**, then **Run anyway**.
@@ -59,13 +59,13 @@ copies saves between the PS5 and a PC, and GarlicSaves, a service run by volunte
    away. It gives up after about five minutes.
 6. Load the save in the game. The game's own settings start at their defaults.
 
-These are the names in GarlicTransfer 0.4.25, from December 2026.
+These are the names in GarlicTransfer 0.4.31, from December 2026.
 
 ## If something goes wrong
 
 | You see | It means | Do this |
 |---|---|---|
-| CE-120064-3 | The PS5 still has a GTA VI save on it | Delete all of them on the PS5, then start the transfer again |
+| CE-120064-3 | The PS5 still has a GTA VI save on it, or Data Transfer runs as another PS5 user | Delete all of them on the PS5, sign in as the user the save belongs to, then start the transfer again |
 | NW-102235-3, stuck at 0% | GarlicSaves was too busy, or `Player` was in the upload | Send only save slots, and try again when the queue is short |
 | NW-102254-4 or NW-102248-7 | The PS5 gave up waiting for GarlicSaves | Try again when the queue is short |
 | TypeError: terminated | GarlicSaves dropped the connection | Look for the file in GarlicTransfer first: it may have arrived anyway |

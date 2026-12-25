@@ -70,7 +70,7 @@ const toPs5 = (name) => steps(
   [h("b", null, "Load the save in the game."), " The game's own settings aren't part of the slot, so they start at their defaults."]);
 
 const ERRORS = [
-  [["CE-120064-3"], "The PS5 still has a GTA VI save on it.", "Delete all of them on the PS5, then start the transfer again."],
+  [["CE-120064-3"], "The PS5 still has a GTA VI save on it, or Data Transfer runs as another PS5 user.", "Delete all of them on the PS5, sign in as the user the save belongs to, then start the transfer again."],
   [["NW-102235-3,", " stuck at 0%"], "GarlicSaves was too busy, or Player was in the upload.", "Send only save slots, and try again when the queue is short."],
   [["NW-102254-4", " or ", "NW-102248-7"], "The PS5 gave up waiting for GarlicSaves.", "Try again when the queue is short."],
   [["TypeError: terminated"], "GarlicSaves dropped the connection.", "Look for the file in GarlicTransfer first: it may have arrived anyway. If not, try again."],
@@ -126,7 +126,7 @@ export async function helpPage() {
       [h("b", null, "Download every GTA VI save"), " under PS5 to PC, not only the one you want to edit. Put a copy of them somewhere safe: this is your way back if anything goes wrong."],
       [h("b", null, "Decrypt your slot"), " under Encrypt / Decrypt. The slots are named SARC0000 to SARC0014, so SARC0013 is slot 13. You get a zip."],
       [h("b", null, "Open that zip"), " in Leonida Forge."]),
-    h("p", { class: "small soft" }, "These are the names in GarlicTransfer 0.4.25, from December 2026. A newer version may call them something else."),
+    h("p", { class: "small soft" }, "These are the names in GarlicTransfer 0.4.31, from December 2026. A newer version may call them something else."),
     h("h2", null, "Put it back"), toPs5(""), queue(),
     h("h2", null, "If something goes wrong"), errorTable(),
     h("h2", null, "What the dots mean"),
