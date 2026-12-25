@@ -3,6 +3,7 @@ import { h, count } from "./dom.js";
 import { get, post, sendFile, current, opened, work, complain, say, slotPlate, redraw } from "./app.js";
 
 const GARLIC = "https://github.com/earthonion/GarlicTransfer";
+const SAVEMGR = "https://github.com/earthonion/garlic-savemgr";
 const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
 const steps = (...items) => h("ol", { class: "steps" }, items.map((i) => h("li", null, i)));
 const button = (label, onClick, cls = "btn btn-quiet") => h("button", { type: "button", class: cls, on: { click: (e) => onClick(e.currentTarget) } }, label);
@@ -14,7 +15,7 @@ export async function startPage() {
   const input = h("input", { type: "file", id: "file", accept: ".zip,application/zip", tabindex: "-1", on: { change: () => input.files[0] && openFile(input.files[0]) } });
   input.removeAttribute("accept");                      // a bare save file has no extension, so let any file be picked
   const choose = button("Choose a file", () => input.click(), "btn");
-  const idle = () => [h("h2", null, "Drop save here"), h("p", null, "The zip you get when you decrypt a GTA VI save. It stays on this computer."), choose, input];
+  const idle = () => [h("h2", null, "Drop save here"), h("p", null, "The zip you get when you decrypt GTA VI saves. It stays on this computer."), choose, input];
   const openFile = (file, slot) => work(choose, async () => {
     const r = await sendFile(file, slot);
     if (!r.choose) return opened(r);
@@ -69,6 +70,14 @@ const toPs5 = (name) => steps(
   [h("b", null, "Receive it on the PS5."), " Go to Settings, System, System Software, Data Transfer. Pick GarlicTransfer and press Start straight away: it gives up after about 5 minutes."],
   [h("b", null, "Load the save in the game."), " The game's own settings aren't part of the slot, so they start at their defaults."]);
 
+// The short way, for a PS5 with a jailbreak: Garlic SaveMgr runs on the console, so nothing is deleted or queued.
+const saveMgrBack = (name) => steps(
+  [h("b", null, "Unzip "), h("b", null, name || "the zip Leonida Forge gave you"), h("b", null, "."), " Inside is one folder, named like sdimg_SAVEDATASARC0005."],
+  [h("b", null, "Close GTA VI"), " on the PS5."],
+  [h("b", null, "Import the folder."), " In SaveMgr's page, pick your PS5 user, open Import and drop the whole folder there: not the zip, and not the files inside it."],
+  [h("b", null, "Mind the slot."), " If it asks to overwrite a save, that slot is in use. Cancel, and pick a free slot in Leonida Forge to keep both."],
+  [h("b", null, "Load the save in the game"), " from its list. Continue may load the autosave instead."]);
+
 const ERRORS = [
   [["CE-120064-3"], "The PS5 still has a GTA VI save on it, or Data Transfer runs as another PS5 user.", "Delete all of them on the PS5, sign in as the user the save belongs to, then start the transfer again."],
   [["NW-102235-3,", " stuck at 0%"], "GarlicSaves was too busy, or Player was in the upload.", "Send only save slots, and try again when the queue is short."],
@@ -98,7 +107,9 @@ export async function sendPage() {
   const bad = s.findings.filter((f) => f.severity === "error");
   const slot = s.kind === "zip" ? h("select", { id: "slot" }, Array.from({ length: 15 }, (_, i) => h("option", { value: i, selected: i === s.slot }, "Slot " + i + (i === s.slot ? " (where it was)" : "")))) : null;
   const guide = h("section");
-  const showGuide = (name) => guide.replaceChildren(h("h2", null, "Put it on your PS5"), toPs5(name), queue(), h("h2", null, "If something goes wrong"), errorTable());
+  const showGuide = (name) => guide.replaceChildren(h("h2", null, "Put it on your PS5"), toPs5(name), queue(),
+    h("h2", null, "On a jailbroken PS5"), h("p", null, "With ", link(SAVEMGR, "Garlic SaveMgr"), " on the console you can skip all of that."), saveMgrBack(name),
+    h("h2", null, "If something goes wrong"), errorTable());
   const save = button("Save the file", (b) => work(b, async () => {
     const f = await post("/api/export", { id: s.id, slot: slot ? Number(slot.value) : null });
     const a = h("a", { href: URL.createObjectURL(f.blob), download: f.name });
@@ -129,6 +140,12 @@ export async function helpPage() {
       [h("b", null, "Open that zip"), " in Leonida Forge."]),
     h("p", { class: "small soft" }, "These are the names in GarlicTransfer 0.4.31, from December 2026. A newer version may call them something else."),
     h("h2", null, "Put it back"), toPs5(""), queue(),
+    h("h2", null, "If your PS5 is jailbroken"),
+    h("p", null, link(SAVEMGR, "Garlic SaveMgr"), " runs on the PS5 itself and does both jobs, without GarlicSaves, a queue or the latest system software. We used version 2.0.8 on firmware 14.40."),
+    steps([h("b", null, "Load SaveMgr"), " on the PS5 and open its page in your PC's browser: the PS5's address, then :8082."],
+      [h("b", null, "Keep a backup."), " Select your GTA VI saves, download them encrypted, and put that zip somewhere safe."],
+      [h("b", null, "Download them decrypted."), " Open that zip in Leonida Forge and pick the slot. Saves made in the game are in it; the autosave isn't."]),
+    h("p", null, "Then edit, press Save for PS5, and:"), saveMgrBack(""),
     h("h2", null, "If something goes wrong"), errorTable(),
     h("h2", null, "What the dots mean"),
     h("dl", { class: "dots" }, h("dt", { class: "test test-yes" }, "Tested on a PS5"), h("dd", null, "A real PS5 loaded a save with this edit, and it showed in the game."),
@@ -150,6 +167,7 @@ export async function creditsPage() {
     h("p", null, "If it helped you, you can ", link("https://savegarage.dev/support", "support Save Garage"), "."),
     h("h2", null, "GarlicTransfer and GarlicSaves"),
     h("p", null, "The PS5 commands follow ", link(GARLIC, "GarlicTransfer by earthonion"), " (GPL-3.0). GarlicSaves decrypts and encrypts the saves."),
+    h("p", null, "Opening saves from ", link(SAVEMGR, "Garlic SaveMgr, also by earthonion"), ", follows its source (GPL-3.0)."),
     h("h2", null, "SaveRift and Neon Tide"),
     h("p", null, "Some of the standard car builds in Save Garage's tables come from SaveRift (Apache-2.0) and Neon Tide (GPL-3.0-or-later)."),
     h("h2", null, "Typeface"),

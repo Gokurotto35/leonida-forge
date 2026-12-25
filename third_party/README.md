@@ -36,6 +36,11 @@ https://github.com/NeonTideVI/neon-tide. Changed: converted to JSON.
 `leonida_forge/ps5/` follows GarlicTransfer (https://github.com/earthonion/GarlicTransfer, GPL-3.0): finding a PS5, the
 pairing handshake, the record format, and GarlicSaves' sign-in and key service.
 
+## Garlic SaveMgr, by earthonion
+
+`leonida_forge/asav.py` follows `src/CMP/second_layer.c` of Garlic SaveMgr (https://github.com/earthonion/garlic-savemgr,
+GPL-3.0): how the game's own container around a save is laid out, and its key and counter. Rewritten in Python, reading only.
+
 ## Barlow, by Jeremy Tribby
 
 The typeface in `leonida_forge/web/static/fonts/`, unmodified. Copyright 2017 The Barlow Project Authors

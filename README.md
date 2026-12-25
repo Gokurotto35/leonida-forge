@@ -64,6 +64,17 @@ keep a PS5 on an older version, it can't copy your saves.
 
 These are the names in GarlicTransfer 0.4.31, from December 2026.
 
+### On a jailbroken PS5
+
+[Garlic SaveMgr](https://github.com/earthonion/garlic-savemgr) runs on the console and does both jobs: no GarlicSaves, no
+queue, and any system software it runs on. We used version 2.0.8 on firmware 14.40.
+
+1. In SaveMgr's page (the PS5's address, port 8082), download your GTA VI saves **encrypted** and keep that zip as your
+   backup. Then download them **decrypted**, and open that zip in Leonida Forge.
+2. Edit, press **Save for PS5**, and unzip what you get.
+3. Close the game. In SaveMgr, open **Import** and drop the whole `sdimg_SAVEDATASARC...` folder there. If it asks to
+   overwrite a save, cancel and pick a free slot in Leonida Forge to keep both.
+
 ## If something goes wrong
 
 | You see | It means | Do this |
@@ -102,7 +113,8 @@ converted to another format, and much of what it knows about these saves was fir
 modified version of Save Garage. It is not the official one, and NotHGM doesn't make, check or support it. If it helped
 you, you can [support Save Garage](https://savegarage.dev/support).
 
-The PS5 commands follow [GarlicTransfer](https://github.com/earthonion/GarlicTransfer) by earthonion. Some car builds come
+The PS5 commands follow [GarlicTransfer](https://github.com/earthonion/GarlicTransfer), and opening SaveMgr's saves
+follows [Garlic SaveMgr](https://github.com/earthonion/garlic-savemgr), both by earthonion. Some car builds come
 from the SaveRift contributors and Neon Tide. The typeface is Barlow by Jeremy Tribby.
 [Everything by others, with licenses](third_party/README.md).
 

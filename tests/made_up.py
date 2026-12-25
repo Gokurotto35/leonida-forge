@@ -9,7 +9,7 @@ import struct
 import zipfile
 from functools import lru_cache
 
-from leonida_forge import demo, health, package
+from leonida_forge import asav, demo, health, package
 from leonida_forge.jsav import Jsav
 
 
@@ -82,6 +82,33 @@ def decrypted_zip(*numbers: int, prefix: str = "sdimg_", inside: str = "") -> by
     for n in numbers or (13,):
         for name, data in slot_files(n, "Slot %d" % n).items():
             files["%s%sSAVEDATASARC%04d/%s" % (inside, prefix, n, name)] = data
+    return zip_of(files)
+
+
+def container(sarc: str) -> bytes:
+    """The example save inside the game's own layer, the way Garlic SaveMgr hands it out."""
+    data = raw()
+    n = len(data) - 15
+    packed = b"\xf0" + b"\xff" * (n // 255) + bytes([n % 255]) + data                # LZ4: all of it as it is
+    pad = 16 - len(packed) % 16
+    head = bytearray(asav.HEADER)
+    head[:4] = asav.MAGIC
+    head[package.OFF_NAME:package.OFF_NAME + 8] = sarc.encode()
+    struct.pack_into("<4I", head, 0x10, 0x180, asav.HEADER, 0, asav.HEADER + len(data))
+    struct.pack_into("<I", head, package.OFF_NUMBER, int(sarc[4:]))
+    struct.pack_into("<I", head, 0x168, asav.HEADER + len(packed) + pad + asav.SEAL)
+    struct.pack_into("<I", head, package.OFF_CHECKSUM, package.header_checksum(bytes(head)))
+    return bytes(head) + asav.crypt(packed + bytes([pad]) * pad) + bytes(asav.SEAL)
+
+
+def savemgr_zip(*numbers: int) -> bytes:
+    """Garlic SaveMgr's decrypted download: the layer still on, no chives.dat, and the game's other files beside the slots."""
+    files = {"PPSA00000/sdimg_SAVEDATAPlayer/Player": b"not a slot"}
+    for n in numbers:
+        sarc = "SARC%04d" % n
+        mine = slot_files(n, "Slot %d" % n, container(sarc))
+        del mine["chives.dat"]
+        files.update({"PPSA00000/sdimg_SAVEDATA%s/%s" % (sarc, name): d for name, d in mine.items()})
     return zip_of(files)
 
 

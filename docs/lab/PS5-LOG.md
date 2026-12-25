@@ -89,8 +89,8 @@ wasn't sent either.
 
 First save sent without GarlicSaves or a Data Transfer: the PS5 (14.40) is jailbroken now, and Garlic SaveMgr
 (v2.0.8) downloaded slot 0 and imported the edited copy as a new slot 5 ("Import complete (new)"). SaveMgr's decrypted
-download still has the game's own ASAV layer on it and no chives.dat, so Leonida Forge can't open it as it is; it was
-unwrapped first. On import SaveMgr rebuilds that layer from chives.dat.
+download still has the game's own ASAV layer on it and no chives.dat, so Leonida Forge couldn't open it; it was
+unwrapped first (`leonida_forge/asav.py` does that now). On import SaveMgr rebuilds that layer from chives.dat.
 
 In one save: Diablo Roofing, a '96 Infernus in Thompson Court Garage (plate LEO FRG), a race wing and hot pink calipers
 on a Tempesta, Spangled Vatra on Lucia's BZI Vatra, Little Friend W-10 on Jason's Wortham W-10, 393 attachments (190

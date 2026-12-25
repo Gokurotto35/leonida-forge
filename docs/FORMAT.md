@@ -7,7 +7,7 @@ How a PS5 story save is laid out, as far as we know it. Everything here was seen
 | Layer | What it is | Who handles it |
 |---|---|---|
 | `sdimg_SAVEDATASARC0000` | Encrypted PS5 save image (fixed size, 8 MiB for a manual slot) | PS5 / GarlicSaves (decrypt, encrypt) |
-| `SARC0000` inside it | The game's file, LZ4-packed on the console | GarlicSaves unpacks it |
+| `SARC0000` inside it | **ASAV**: the game's own container, LZ4-packed and encrypted | GarlicSaves takes it off. Garlic SaveMgr leaves it on, and `leonida_forge/asav.py` takes it off |
 | Decrypted `SARC0000` | **JSAV**: what Leonida Forge reads | this project |
 
 ## JSAV (version 3)

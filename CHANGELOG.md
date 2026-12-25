@@ -1,7 +1,9 @@
 # Changes
 
-## Next version
+## 1.1.0
 
+- **Jailbroken PS5:** the decrypted zip from Garlic SaveMgr opens as it is, and Help says how to import the edited save. No
+  GarlicSaves and no queue
 - Tested on a PS5: adding a car, getting a garage, a spoiler and brake calipers, a gun finish the character didn't own, and
   adding every attachment at once. [What we saw](docs/PS5-TESTS.md)
 

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 import made_up
-from leonida_forge import edits, package, sfo
+from leonida_forge import asav, edits, package, sfo
 
 
 def edited() -> bytes:
@@ -35,6 +35,39 @@ class OpenTest(unittest.TestCase):
                 package.slots(package.read_zip(files))
         with self.assertRaisesRegex(package.PackageError, "can't be read"):
             package.read_zip(b"PK\x03\x04 and then nothing")
+
+
+class SaveMgrTest(unittest.TestCase):
+    """Saves from Garlic SaveMgr on a jailbroken PS5: the game's own layer is still on."""
+
+    def test_its_download_opens_and_packs(self):
+        files = package.read_zip(made_up.savemgr_zip(0, 13))
+        self.assertEqual([(s.number, s.title) for s in package.slots(files)], [(0, "Slot 0"), (13, "Slot 13")])
+        slot = package.one_slot(files, "SARC0013")
+        mine = package.slot_files(files, slot)
+        self.assertEqual(mine["SARC0013"], made_up.raw())
+        self.assertEqual(mine["chives.dat"][32:], made_up.container("SARC0013"))
+        out = package.read_zip(package.pack_bytes(files, slot, edited(), number=5)[0])
+        self.assertEqual({n.split("/")[0] for n in out}, {"sdimg_SAVEDATASARC0005"})        # only the slot, nothing of the rest
+        self.assertEqual(out["sdimg_SAVEDATASARC0005/SARC0005"], edited())
+        self.assertEqual(out["sdimg_SAVEDATASARC0005/chives.dat"][16:24], b"SARC0005")
+
+    def test_a_damaged_one_is_refused(self):
+        good = made_up.container("SARC0013")
+        for bad in (good[:-0x1000], good[:0x14] + bytes(4) + good[0x18:], good[:80]):
+            with self.subTest(len(bad)), self.assertRaisesRegex(package.PackageError, "Decrypt it again"):
+                package.slots(package.read_zip(made_up.zip_of({"sdimg_SAVEDATASARC0013/SARC0013": bad})))
+
+    def test_the_cipher(self):
+        key = bytes(range(32))                              # FIPS 197, appendix C.3
+        block = int.from_bytes(bytes.fromhex("00112233445566778899aabbccddeeff"), "big")
+        self.assertEqual(asav.crypt(bytes(16), key, block).hex(), "8ea2b7ca516745bfeafc49904b496089")
+
+    def test_lz4(self):
+        self.assertEqual(asav.lz4(b"\x32abc\x03\x00\x10d", 10), b"abcabcabcd")     # a match that repeats what it writes
+        for bad, size in ((b"\x32abc\x04\x00", 9), (b"\x32abc\x00\x00", 9), (b"\x50abc", 5), (b"\x30abc", 4), (b"\xf0", 15)):
+            with self.assertRaises(asav.AsavError):
+                asav.lz4(bad, size)
 
 
 class PackTest(unittest.TestCase):

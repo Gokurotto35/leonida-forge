@@ -6,6 +6,8 @@ The route a PS5 accepted (docs/lab/PS5-LOG.md):
   2. pack: the same folder with only SARCnnnn replaced by the edited one. The keystone must stay: without it the PS5
      deletes the save as corrupted. chives.dat is the container the edited save is packed back into when it is encrypted.
   3. Encrypting that zip gives one encrypted image, sdimg_SAVEDATASARCnnnn (8 MiB), which goes back to the PS5.
+  Or Garlic SaveMgr on a jailbroken PS5: it downloads the saves in the same folders with the game's own layer still on
+  (unwrap takes it off), and imports the folder from pack as it is, unzipped.
   4. unpack: take that image out of an encrypted zip, for a transfer tool that sends files as they are.
 """
 
@@ -19,7 +21,7 @@ import struct
 import zipfile
 from dataclasses import dataclass
 
-from . import sfo
+from . import asav, sfo
 from .jsav import MAGIC, Jsav
 
 SLOT_FOLDER = re.compile(r"^((?:.*/)?((?:sdimg_)?SAVEDATA(SARC\d{4})))/")
@@ -34,7 +36,7 @@ ROOM_MIN = 0x10000                      # room after the container: at least 64 
 ROOM_PART = 16                          # or a sixteenth of the container, whichever is more
 
 STILL_ENCRYPTED = ("This save is still encrypted. Decrypt it first (GarlicTransfer: Encrypt / Decrypt, or Decrypt on "
-                   "garlicsaves.com), then open the zip you get back.")
+                   "garlicsaves.com, or the decrypted download in Garlic SaveMgr), then open the zip you get back.")
 
 
 class PackageError(Exception):
@@ -69,9 +71,25 @@ def read_zip(data: bytes) -> dict[str, bytes]:
             infos = [i for i in z.infolist() if not i.is_dir()]
             if sum(i.file_size for i in infos) > MAX_UNZIPPED:
                 raise PackageError("This zip is far bigger than a GTA VI save; not opening it.")
-            return {i.filename.replace("\\", "/"): z.read(i) for i in infos}
+            files = {i.filename.replace("\\", "/"): z.read(i) for i in infos}
     except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError) as e:
         raise PackageError("This zip can't be read (%s). Download it again." % e) from None
+    return unwrap(files)
+
+
+def unwrap(files: dict[str, bytes]) -> dict[str, bytes]:
+    """Garlic SaveMgr's decrypted saves keep the game's own layer on and come without a chives.dat: with the layer off and
+    the chives.dat added, they are what GarlicSaves gives. Everything else stays as it is."""
+    out = dict(files)
+    for name, data in files.items():
+        m = SLOT_FOLDER.match(name)
+        if m and name == "%s/%s" % (m.group(1), m.group(3)) and data[:4] == asav.MAGIC:
+            try:
+                out[name] = asav.unpack(data)
+            except asav.AsavError:
+                continue                                    # slots() says it isn't decrypted properly
+            out.setdefault(m.group(1) + "/chives.dat", asav.chives(m.group(3), data))
+    return out
 
 
 def read_folder(src: str) -> dict[str, bytes]:
@@ -82,7 +100,7 @@ def read_folder(src: str) -> dict[str, bytes]:
             p = os.path.join(root, n)
             with open(p, "rb") as f:
                 files[os.path.relpath(p, base).replace("\\", "/")] = f.read()
-    return files
+    return unwrap(files)
 
 
 def _files(src: str) -> dict[str, bytes]:

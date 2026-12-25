@@ -11,7 +11,7 @@ Save Garage and not the official one; NotHGM doesn't make, check or support it. 
 third_party/save-garage/NOTICE apply to that material and stay with it.
 
 It also includes work by the SaveRift contributors (Apache License 2.0), Neon Tide (GPL-3.0-or-later), earthonion's
-GarlicTransfer (GPL-3.0) and the Barlow typeface (SIL Open Font License 1.1). third_party/README.md says what comes from
+GarlicTransfer and Garlic SaveMgr (GPL-3.0) and the Barlow typeface (SIL Open Font License 1.1). third_party/README.md says what comes from
 where, and their licences are next to it.
 
 Grand Theft Auto and GTA are trademarks of Take-Two Interactive. Leonida Forge is a fan project. Rockstar Games, Take-Two
