@@ -7,17 +7,30 @@ What counts as safe by default:
     wardrobe. With every_color also the ones only seen in edited saves ('edited'), mostly more colors of the same
     clothes: 2,121 of them loaded and showed as owned on a PS5 (uploaded 11 Dec 2026). Left out even then: a garment a PS5
     hid an outfit for or dropped after a load, and one at a wardrobe slot no confirmed garment uses.
+    Never the body armor vests: the game keeps one, in a color that is for good, and more of them turned a bought one
+    black again (Save Garage, item 1.64.0).
+  * not yet: what an unfinished mission still has to give or sell (story.py), and a garment the character has on but
+    doesn't own, which the game would then tick as worn and take off when picked.
+  * "own everything" also leaves out the luxury watches, because a gang hideout may never count as finished when its
+    watch is owned already, and waits for the missions that send the characters to buy clothes.
   * tattoos: applied one by one (row + look kit). Owning a tattoo without wearing it is the state that broke the
     parlours in Save Garage's research, so there is no "unlock all tattoos".
-  * gun attachments: every catalogue part of a gun the character owns, added unfitted under the gun's base kit.
+  * gun attachments: parts for the guns the character owns, under the gun's standard finish, within what the game itself
+    keeps on one gun (PARTS_MOST, SLOT_MOST). In every game-written save a slot with parts has exactly one fitted, so the
+    first part in an empty slot is fitted, as when you buy one. Games crashed after an editor went past this.
 """
 
 from __future__ import annotations
 
-from . import gamedata, rawjson, rows
+from collections import Counter
+
+from . import gamedata, rawjson, rows, story
 from .tables import column, raw_column
 from .jsav import Jsav
 
+VEST_SLOT = 0x9FD13851                             # slotid_wardrobe_armor_torso
+PARTS_MOST, SLOT_MOST = 34, 5                      # parts under one finish and at one slot: the most in about 900
+                                                   # game-written guns (Save Garage's engine/gungear.py)
 HIDDEN = {0x39FC8BAA, 0xE54125F5, 0xD63D6549}      # Lucia's vest and work boots, Jason's gloves: the game hides them
 CH = {"jason": "J", "lucia": "L"}
 
@@ -42,7 +55,7 @@ def garment_choices(who: str, story: bool = True, every_color: bool = False) -> 
     from .outfits import refused
     c = CH[_who(who)]
     mine = [(h, e, set(e.get("tg") or ())) for h, e in gamedata.item_db().items()
-            if e.get("k") == "clothing" and e.get("c") == c and e.get("l") == 4 and h not in HIDDEN]
+            if e.get("k") == "clothing" and e.get("c") == c and e.get("l") == 4 and h not in HIDDEN and int(e["s"], 16) != VEST_SLOT]
     confirmed = [(h, e, t) for h, e, t in mine if t & {"game", "itemdb"}]
     out = [e for _, e, t in confirmed if story or "story" not in t]
     if every_color:
@@ -52,10 +65,28 @@ def garment_choices(who: str, story: bool = True, every_color: bool = False) -> 
     return sorted(out, key=lambda e: (e.get("cat") or "", e.get("t") or e.get("n") or "", e["id"]))
 
 
-def give_garments(save: Jsav, who: str, items: list[int], guids: rows.GuidCounter | None = None) -> list[int]:
+def worn_unowned(save: Jsav, who: str) -> set[int]:
+    """What the outfit a character has on holds that isn't in the wardrobe: the story dresses them in things it only gives
+    later."""
+    from . import outfits
+    try:
+        on = {h for h, _ in outfits.kits(outfits.records(save, who)[outfits.active(save, who)])}
+    except (KeyError, outfits.OutfitError):
+        return set()
+    return on - owned(save, who)
+
+
+def is_watch(h: int) -> bool:
+    return "watch" in (gamedata.item_db().get(h, {}).get("tg") or ())
+
+
+def give_garments(save: Jsav, who: str, items: list[int], guids: rows.GuidCounter | None = None, anyway: bool = False) -> list[int]:
     who = _who(who)
     db = gamedata.item_db()
+    later = {} if anyway else story.held_back(save, who)
     for h in items:
+        if h in later:
+            raise UnlockError("%s still has to give or sell that one. Owning it first can get the mission stuck." % later[h])
         e = db.get(h)
         if not e or e.get("k") != "clothing" or e.get("l") != 4:
             raise UnlockError("%08x is not a garment in the catalogue" % h)
@@ -67,13 +98,28 @@ def give_garments(save: Jsav, who: str, items: list[int], guids: rows.GuidCounte
     return done
 
 
-def missing_garments(save: Jsav, who: str, story: bool = True, every_color: bool = False) -> list[int]:
-    have = owned(save, who)
-    return [int(e["id"], 16) for e in garment_choices(who, story, every_color) if int(e["id"], 16) not in have]
+def missing_garments(save: Jsav, who: str, story_items: bool = True, every_color: bool = False, anyway: bool = False) -> list[int]:
+    """The garments a character can be given now, one by one."""
+    skip = owned(save, who)
+    if not anyway:
+        skip = skip | set(story.held_back(save, who)) | worn_unowned(save, who)
+    return [int(e["id"], 16) for e in garment_choices(who, story_items, every_color) if int(e["id"], 16) not in skip]
 
 
-def unlock_all_garments(save: Jsav, who: str, story: bool = True, every_color: bool = False) -> list[int]:
-    return give_garments(save, who, missing_garments(save, who, story, every_color))
+def all_garments(save: Jsav, who: str, story_items: bool = True, every_color: bool = False, anyway: bool = False) -> list[int]:
+    """The garments "own everything" gives: the ones above without the watches. None while a mission still sends the
+    characters to buy clothes."""
+    if not anyway and story.shopping_ahead(save):
+        return []
+    return [h for h in missing_garments(save, who, story_items, every_color, anyway) if anyway or not is_watch(h)]
+
+
+def unlock_all_garments(save: Jsav, who: str, story_items: bool = True, every_color: bool = False, anyway: bool = False) -> list[int]:
+    ahead = story.shopping_ahead(save)
+    if ahead and not anyway:
+        raise UnlockError("Finish %s first. %s you to buy clothes, and owning them all can get you stuck there."
+                          % (" and ".join(ahead), "They send" if len(ahead) > 1 else "It sends"))
+    return give_garments(save, who, all_garments(save, who, story_items, every_color, anyway), anyway=anyway)
 
 
 def hair_choices(who: str) -> list[dict]:
@@ -96,47 +142,60 @@ def find_tattoo(who: str, name: str) -> int:
     return hits[0]
 
 
-def _part_prefix(name: str) -> str | None:
-    if not name or not name.startswith("weaponmod_"):
-        return None
-    parts = name.split("_")
-    # weaponmod_<class>_<gun>_<slot>... : the gun is the first two words after weaponmod
-    return "_".join(parts[:3]) + "_" if len(parts) > 3 else None
+def part_slot(e: dict, gun: int) -> int:
+    """The slot a part takes on a gun: a few parts sit somewhere else on one of the guns they fit."""
+    return int((e.get("gs") or {}).get("%08x" % gun) or e["s"], 16)
 
 
-def missing_gun_parts(save: Jsav, who: str) -> list[tuple[int, int, int]]:
-    """(attachment, slot, the base kit's ParentGuids index) for every catalogue attachment a gun the character has
-    parts for could still get."""
+def missing_gun_parts(save: Jsav, who: str) -> dict[int, list[tuple[int, int, bool]]]:
+    """{the ParentGuids index of a gun's standard finish: [(attachment, slot, fitted)]}: what can still go on each gun a
+    character owns within what the game keeps on one. Every slot gets its first part before another gets its second, and
+    parts seen in game-written saves come first."""
+    from . import armory
     who = _who(who)
     db = gamedata.item_db()
-    i = rows.inventory_index(save, who)
-    main = rows.rows_of(save, i, 1)
-    by_prefix: dict[str, dict[int, int]] = {}
-    for r in main:
-        e = db.get(r["item"])
-        p = _part_prefix(e.get("n", "")) if e else None
-        if p:
-            by_prefix.setdefault(p, {})
-            by_prefix[p][r["parent"]] = by_prefix[p].get(r["parent"], 0) + 1
-    out = []
-    attachments = [(h, e) for h, e in sorted(db.items()) if e.get("k") == "attachment" and e.get("n")]
-    for p, parents in by_prefix.items():
-        parent = max(parents, key=parents.get)          # the base kit: the parent most of the gun's parts share
-        have = {r["item"] for r in main if r["parent"] == parent}
-        out += [(h, int(e["s"], 16), parent) for h, e in attachments if e["n"].startswith(p) and h not in have]
+    _, _, _, main, pg = armory._ctx(save, who)
+    fits: dict[int, list[int]] = {}
+    for h, e in db.items():
+        if e.get("k") == "attachment":
+            for g in e.get("g") or ():
+                fits.setdefault(int(g, 16), []).append(h)
+    out: dict[int, list[tuple[int, int, bool]]] = {}
+    for gun, row in armory.owned_guns(save, who).items():
+        base = [k for k in armory._children(main, pg, row["guid"]) if (db.get(k["item"]) or {}).get("b")]
+        if len(base) != 1:
+            continue                                        # a part goes under the standard finish, and some guns have none
+        parent = [i for i, g in enumerate(pg) if g & rows.M64 == base[0]["guid"]]
+        kids = armory._children(main, pg, base[0]["guid"])
+        if not parent:
+            continue
+        have, used = {r["item"] for r in kids}, Counter(r["slot"] for r in kids)
+        fitted = {r["slot"] for r in kids if r["eq"]}
+        todo: dict[int, list[int]] = {}
+        for h in sorted((h for h in fits.get(gun, ()) if h not in have), key=lambda h: ("game" not in (db[h].get("tg") or ()), h)):
+            todo.setdefault(part_slot(db[h], gun), []).append(h)
+        room, new = PARTS_MOST - len(kids), []
+        while room > 0:
+            open_ = [s for s, hs in todo.items() if hs and used[s] < SLOT_MOST]
+            if not open_:
+                break
+            s = min(open_, key=lambda s: (used[s], s))
+            new.append((todo[s].pop(0), s, s not in fitted))
+            fitted.add(s)
+            used[s] += 1
+            room -= 1
+        if new:
+            out[parent[0]] = new
     return out
 
 
 def unlock_gun_parts(save: Jsav, who: str) -> list[int]:
-    """Every attachment missing_gun_parts names, added unfitted under that gun's base kit."""
+    """Give a character everything missing_gun_parts names."""
     todo = missing_gun_parts(save, who)
     i, guids = rows.inventory_index(save, _who(who)), rows.GuidCounter(save)
-    by_parent: dict[int, list] = {}
-    for h, slot, parent in todo:
-        by_parent.setdefault(parent, []).append(rows.NewRow(h, slot, guids.next()))
-    for parent, new in by_parent.items():
-        rows.insert_rows(save, i, 1, parent, new)
-    return [h for h, _, _ in todo]
+    for parent, new in todo.items():
+        rows.insert_rows(save, i, 1, parent, [rows.NewRow(h, slot, guids.next(), 1, fit) for h, slot, fit in new])
+    return [h for new in todo.values() for h, _, _ in new]
 
 
 # ------------------------------------------------------------------------------------------------ unlock states

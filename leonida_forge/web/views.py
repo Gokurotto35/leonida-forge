@@ -6,7 +6,7 @@ import re
 from functools import lru_cache
 
 from .. import (armory, cars, catalog, gamedata, health, inventory, itemedit, limits, money, moneyedit, names, outfits,
-                properties, rows, stats, unlock, vehicles, wardrobe, weapons, world)
+                properties, repair, rows, stats, story, unlock, vehicles, wardrobe, weapons, world)
 from ..joaat import key_of
 from ..jsav import Jsav
 from . import actions
@@ -34,13 +34,42 @@ def _known(name: str) -> bool:
 
 # ------------------------------------------------------------------------------------------------ quick edits
 def quick(save: Jsav) -> dict:
-    """The one-click edits, each with what it would do to this save. `left` 0: already done."""
+    """The one-click edits, each with what it would do to this save. `left` 0: already done. `wait`: not yet."""
     out = []
 
-    def add(action, args, title, button, left, detail):
-        out.append({"action": action, "args": args, "title": title, "button": button, "left": left, "detail": detail,
+    def add(action, args, title, button, left, detail, wait=False):
+        out.append({"action": action, "args": args, "title": title, "button": button, "left": left, "detail": detail, "wait": wait,
                     **actions.status(action)})
 
+    back = [title for w in WHO for title in repair.clothes_back(save, w).values()]
+    early, bought = [t for t in back if t != repair.STORES], back.count(repair.STORES)
+    if back:
+        gives, ahead = _and(sorted(set(early))), story.shopping_ahead(save)
+        send = "%s %s you to buy some" % (_and(ahead), "send" if len(ahead) > 1 else "sends")
+        rest = " What the two wear and their saved outfits stay. After that you can own every garment again."
+        add("fix_clothes", {}, "Take back clothes the story still needs", "Take them back", len(back),
+            "%s from %s. Players who owned them early got stuck in the mission. It gives them again when you get there."
+            % (_n(len(early), "garment"), gives) if not bought else
+            "%s from the stores. %s, and players who owned them all got stuck there.%s" % (_n(bought, "garment"), send, rest)
+            if not early else
+            "%s from %s, and %s from the stores. Players who owned them this early got stuck: %s, and %s.%s"
+            % (_n(len(early), "garment"), gives, "{:,}".format(bought),
+               "that mission gives you its own" if len(set(early)) == 1 else "those missions give you their own", send, rest))
+    guns = repair.longarms(save)
+    if guns:
+        add("fix_longarms", {}, "Take back Jason's shotguns, rifles and launchers", "Take them back", len(guns),
+            "%s. Gear Up sends him to buy one, and a player who owned them all had none left to buy. What he carries stays. After "
+            "Gear Up you can add them again." % _n(len(guns), "gun"))
+    full = [g for w in WHO for g in repair.overloaded(save, w)]
+    if full:
+        extra = {what: sum(len(g[k]) for g in full) for k, what in (("off", "attachment"), ("finishes", "finish"))}
+        extra = {what: n for what, n in extra.items() if n}
+        add("fix_guns", {}, "Take extra %s off their guns" % " and ".join(PLURAL[x] for x in extra) if extra
+            else "Fit the loose attachments on their guns", "Fix them", len(full),
+            "%s in a state the game never writes, which has crashed games. %s" % (
+                _n(len(full), "gun") + (" are" if len(full) != 1 else " is"),
+                "%s would come off, none of them in use." % " and ".join(_n(n, what) for what, n in extra.items())
+                if extra else "One attachment goes on in each empty slot."))
     try:
         bank = moneyedit.find_bank(save)
         add("bank", {"amount": "max"}, "Fill the bank", "Fill it", bank.most - bank.spendable,
@@ -52,21 +81,25 @@ def quick(save: Jsav) -> dict:
     add("fill", {}, "Fill health items and ammo", "Fill them", len(low),
         ("%s below the limit: %s." % (_n(len(low), "item"), _some(["%s's %s" % (r.owner, item_name(r.item)) for r in low])))
         if low else "Everything Lucia and Jason carry is at its limit.")
-    counts = {w: len(unlock.missing_garments(save, w, True, True)) for w in WHO}
-    add("clothes_all", {"who": "both"}, "Own every garment in every color", "Add them", sum(counts.values()),
-        "%s for Lucia and %s for Jason, in their wardrobes and in the shops as owned."
-        % (_n(counts["lucia"], "garment"), "{:,}".format(counts["jason"]))
-        if sum(counts.values()) else "Both wardrobes have everything we can add.")
+    c = {w: _clothes_left(save, w) for w in WHO}
+    n = sum(x["all"] for x in c.values())
+    add("clothes_all", {"who": "both"}, "Own every garment in every color", "Add them", n or bool(c["lucia"]["wait"]),
+        c["lucia"]["wait"] or " ".join(x for x in (
+            "%s for Lucia and %s for Jason, in their wardrobes and in the shops as owned."
+            % (_n(c["lucia"]["all"], "garment"), "{:,}".format(c["jason"]["all"])) if n else "Both wardrobes have everything we can add.",
+            _later_text([c["lucia"]["later"], c["jason"]["later"]]),
+            WATCHES if n and any(x["watches"] for x in c.values()) else "") if x), bool(c["lucia"]["wait"]))
     missing = {w: actions.confirmed_guns(save, w) for w in WHO}
     n = sum(len(m) for m in missing.values())
     add("gun_add", {"who": "both", "guns": "all"}, "Own every gun", "Add them", n,
-        "%d for Lucia and %d for Jason, with their standard parts. Take them out of your car's trunk."
-        % (len(missing["lucia"]), len(missing["jason"])) if n else "Both have every gun we know how to add safely.")
-    parts = {w: len(unlock.missing_gun_parts(save, w)) for w in WHO}
+        ("%d for Lucia and %d for Jason, with their standard parts. Take them out of your car's trunk."
+         % (len(missing["lucia"]), len(missing["jason"])) if n else "Both have every gun we know how to add safely.")
+        + (" " + LONGARMS if _guns_later(save, "jason") else ""))
+    parts = {w: _parts_left(save, w) for w in WHO}
     n = sum(parts.values())
-    add("gun_parts", {"who": "both"}, "Own every attachment for their guns", "Add them", n,
-        "{:,} for Lucia and {:,} for Jason. They're added, not fitted.".format(parts["lucia"], parts["jason"])
-        if n else "Every attachment for the guns they own is there.")
+    add("gun_parts", {"who": "both"}, "Add attachments to their guns", "Add them", n,
+        "{:,} for Lucia and {:,} for Jason, as many as the game keeps on a gun. The first one in an empty slot goes on.".format(
+            parts["lucia"], parts["jason"]) if n else "Their guns have as many attachments as the game keeps on one.")
     tracked = [t for t in cars.trackers(save) if not t["why"]]
     add("tracker_remove", {"guids": "all"}, "Remove trackers from parked cars", "Remove them", len(tracked),
         "%s: %s." % (_n(len(tracked), "car"), _some(["%s (%s)" % (t["label"], ", ".join(t["kinds"])) for t in tracked]))
@@ -74,8 +107,54 @@ def quick(save: Jsav) -> dict:
     return {"rows": out}
 
 
+PLURAL = {"attachment": "attachments", "finish": "finishes"}
+WATCHES = "Luxury watches stay out: a gang hideout may never count as finished if you own its watch first."
+LONGARMS = "Jason's shotguns, rifles and launchers wait for Gear Up, a mission that still has to sell him one."
+
+
+def _and(xs: list[str]) -> str:
+    return " and ".join([", ".join(xs[:-1]), xs[-1]] if len(xs) > 1 else xs)
+
+
+def _clothes_left(save: Jsav, who: str) -> dict:
+    """What "own everything" would add, what it leaves for later and why."""
+    ahead = story.shopping_ahead(save)
+    have = unlock.owned(save, who)
+    later: dict[str, int] = {}
+    for h, title in story.held_back(save, who).items():
+        if h not in have and h in gamedata.item_db() and gamedata.item_db()[h].get("k") == "clothing":
+            later[title] = later.get(title, 0) + 1
+    one = unlock.missing_garments(save, who, True, True)
+    return {"all": len(unlock.all_garments(save, who, True, True)), "one": len(one), "later": later,
+            "watches": sum(unlock.is_watch(h) for h in one),
+            "wait": "Finish %s first. %s you to buy clothes, and players who already owned them all got stuck there."
+                    % (_and(ahead), "It sends" if len(ahead) == 1 else "They send") if ahead else ""}
+
+
+def _later_text(laters: list[dict]) -> str:
+    total: dict[str, int] = {}
+    for x in laters:
+        for title, n in x.items():
+            total[title] = total.get(title, 0) + n
+    if not total:
+        return ""
+    n = sum(total.values())
+    titles = [m.title for m in story.MISSIONS if m.title in total]
+    return "%s still %s to give %s, so %s for later." % (_and(titles) if len(titles) < 3 else "%d missions" % len(titles), "has" if len(total) == 1 else "have", _n(n, "garment"),
+                                                        "that one is" if n == 1 else "those are")
+
+
+def _guns_later(save: Jsav, who: str) -> bool:
+    held = armory.held_guns(save, who)
+    return any(h not in held and h in armory.gun_names() for h in story.held_back(save, who))
+
+
+def _parts_left(save: Jsav, who: str) -> int:
+    return sum(map(len, unlock.missing_gun_parts(save, who).values()))
+
+
 def _n(n: int, what: str) -> str:
-    return "{:,} {}{}".format(n, what, "" if n == 1 else "s")
+    return "{:,} {}".format(n, what if n == 1 else PLURAL.get(what, what + "s"))
 
 
 def _some(xs: list[str], most: int = 4) -> str:
@@ -118,7 +197,8 @@ def garage(save: Jsav) -> dict:
         if g.ambient and not g.taken:
             continue                                        # a spot only the story parks in
         groups["%016x" % guid] = {"id": "%016x" % guid, "name": name, "spots": g.capacity, "free": len(g.free()),
-                                  "addable": not g.ambient and g.kind in cars.KIND_ORDER and bool(g.free()), "cars": []}
+                                  "addable": not g.ambient and g.kind in cars.KIND_ORDER and bool(g.free()) and g.prop not in cars.NOT_IN_GAME,
+                                  "gone": g.prop in cars.NOT_IN_GAME, "cars": []}
     for c in vehicles.cars(save):
         r = c.record
         guid = c.node.parent
@@ -142,15 +222,14 @@ def garage(save: Jsav) -> dict:
             groups[kind]["cars"].append(car)
     order = sorted(groups.values(), key=lambda g: (g["spots"] is None, not g["cars"], g["name"]))
     return {"groups": order, "models": _models(), "defaultPlate": cars.DEFAULT_PLATE.replace("  ", " "),
-            "properties": [{"id": "%08x" % c["id"], "name": properties.label(properties.table()[c["id"]]), "kind": c["kind"],
-                            "sold": c["sold"], "why": c["why"]} for c in properties.choices(save)],
+            "properties": [{"id": "%08x" % c["id"], "name": c["label"]} for c in properties.choices(save) if not c["experimental"]],
             "status": {a: actions.status(a) for a in ("plate", "car_part", "tracker_remove", "car_add", "property_give")}}
 
 
 @lru_cache(maxsize=None)
 def _models() -> list[dict]:
     """The cars that can be added: seen parked in a garage by the game, with a known build."""
-    return [{"model": "%08x" % m.model, "name": m.label, "group": m.cls}
+    return [{"model": "%08x" % m.model, "name": m.label, "group": m.cls, "note": cars.CALL_NOTE if m.model in cars.CRASH_WHEN_CALLED else ""}
             for m in sorted(cars.models().values(), key=lambda m: (m.cls, m.label.lstrip("'")))
             if m.tag == "garage_seen" and cars.builds(m.model)]
 
@@ -196,13 +275,15 @@ def guns(save: Jsav) -> dict:
                               "parts": shown})
             slots.sort(key=lambda s: (s["name"] == "Other part", -len(s["parts"])))
             on = [f for f in finishes if f["on"]]
+            most = armory.finishes_most(g.node.item)
             mine.append({"gun": "%08x" % g.node.item, "name": g.name if _known(g.name) else armory.label(g.node.item),
-                         "finish": on[0]["name"] if on else "", "finishes": finishes, "slots": slots})
-        have = armory.held_guns(save, who)
+                         "finish": on[0]["name"] if on else "", "finishes": finishes, "slots": slots,
+                         "most": most if len(g.kits) >= most else 0})
+        have = armory.held_guns(save, who) | set(story.held_back(save, who))
         add = [{"gun": "%08x" % g, "name": armory.label(g), "sure": r.trusted and not r.thrown}
                for g, r in armory.recipes([save]).items() if g not in have and _known(armory.label(g))]
         out[who] = {"guns": sorted(mine, key=lambda g: g["name"]), "add": sorted(add, key=lambda g: (not g["sure"], g["name"])),
-                    "partsMissing": len(unlock.missing_gun_parts(save, who))}
+                    "later": LONGARMS if _guns_later(save, who) else "", "partsMissing": _parts_left(save, who)}
     return {"who": out, "status": {a: actions.status(a) for a in ("gun_add", "gun_parts", "gun_finish", "gun_kit", "gun_fit")}}
 
 
@@ -220,10 +301,12 @@ def clothes(save: Jsav) -> dict:
         act = outfits.active(save, who)
         saved = [{"number": n, "worn": slot == act, "garments": [name(g) for g, _ in outfits.kits(r)]}
                  for n, slot, r in outfits.saved(save, who) if not outfits.is_empty(r) and slot != outfits.HIDDEN]
-        everything = unlock.missing_garments(save, who, True, True)
+        left = _clothes_left(save, who)
         out[who] = {
             "owned": len(unlock.owned(save, who) & set(gamedata.garment_labels())),
-            "missing": len(everything),
+            "missing": left["one"], "all": left["all"], "wait": left["wait"],
+            "leftOut": " ".join(x for x in (_later_text([left["later"]]), WATCHES if left["all"] and left["watches"] else "") if x),
+            "watches": left["watches"],
             "wearing": [name(g) for g, _ in outfits.kits(outfits.records(save, who)[act])],
             "outfits": saved, "outfitRoom": outfits.LIMIT - len(saved),
             "hair": hair_now, "hairs": [{"id": e["id"], "name": catalog.get().item(int(e["id"], 16))} for e in unlock.hair_choices(who)],

@@ -17,3 +17,6 @@ the counter **identical** to Save Garage's; Save Garage reads 17 properties, con
 
 Never given: impound lots. Experimental only: story-given garages not owned yet (Del Rio Boulevard, Southside Storage:
 their missions give them), the GTA+ edition garage, safehouses, garages the game never sells.
+
+Since 1.0.2 the page offers only garages Vice City Real Estate sells, and not the Ocean Beach garage of the check above,
+which the game's lists hold but the game doesn't ([why](../PS5-TESTS.md#what-leonida-forge-wont-do-and-why)).

@@ -65,6 +65,13 @@ TRACKER_WORDS = frozenset({0x3A402C7E,          # integrated_tracker (the standa
 # that sits outside the property's own garage) unless asked for: Save Garage keeps those experimental, and a car
 # parked there can't go into a mod shop
 KIND_ORDER = {"garage": 0, "unavailable": 0, "safehouse": 1, "story": 1, "edition": 2}
+# "Ocean Beach garage" is in the game's item list, but there is no such garage in the game: players' cars parked there
+# showed neither on the map nor in the phone's car app (Save Garage's engine/garage.py)
+NOT_IN_GAME = frozenset({0x1D285CDB})
+# Added cars that players say crashed the game when ScooterBrothers delivered them. The same models bought in the game are
+# fine, and nobody knows why yet (the same file)
+CRASH_WHEN_CALLED = frozenset(joaat(n) for n in ("sandking_4dr", "ganado", "coquette", "buffalo6", "buffalo", "akane"))
+CALL_NOTE = "Players say the game can crash when ScooterBrothers delivers this one after it was added. Pick it up at its garage instead."
 
 
 class CarError(Exception):
@@ -262,6 +269,9 @@ def add_car(save: Jsav, model: Model, garage: Garage | None = None, spot: int | 
         raise CarError("%s: no build for this model (no record of it in your saves or in the tables)" % model.label)
     build = bs[0]
     gs = garages(save)
+    if garage is not None and garage.prop in NOT_IN_GAME:
+        raise CarError("The game has no such garage, so you couldn't get to the car. Pick another one.")
+    gs = [g for g in gs if g.prop not in NOT_IN_GAME]
     usable = lambda g: experimental or (not g.ambient and g.kind in KIND_ORDER)
     if garage is None:
         gs = sorted((g for g in gs if g.free() and usable(g)), key=lambda g: (g.ambient, KIND_ORDER.get(g.kind, 3)))

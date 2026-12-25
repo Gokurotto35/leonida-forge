@@ -78,7 +78,7 @@ export function slotPlate(s, line) {
 
 function panel() {
   const list = [...save.changeList].reverse();
-  const errors = save.findings.filter((f) => f.severity === "error"), notes = save.findings.filter((f) => f.severity !== "error");
+  const [errors, warnings, notes] = ["error", "warn", "info"].map((s) => save.findings.filter((f) => f.severity === s));
   const startOver = h("button", { class: "link small", type: "button", on: { click: () => {
     startOver.replaceWith(h("div", { class: "small" }, h("p", null, "Drop all " + count(list.length, "change") + " and go back to the file you opened?"),
       h("div", { class: "field" }, h("button", { class: "btn", type: "button", on: { click: (e) => work(e.target, async () => {
@@ -95,6 +95,7 @@ function panel() {
         : h("p", { class: "small soft" }, "Every edit is listed here, and you can undo it.")),
     h("div", { class: "check" + (errors.length ? " check-bad" : "") },
       errors.length ? [h("p", null, "The check found " + count(errors.length, "problem") + ". This save may not load."), h("ul", null, errors.map((f) => h("li", null, f.text)))]
+        : warnings.length ? [h("p", null, "Checked. Look at this before you send it to the PS5:"), h("ul", null, warnings.map((f) => h("li", null, f.text)))]
         : h("p", null, "Checked: nothing wrong."),
       notes.length ? h("details", { class: "small soft" }, h("summary", null, count(notes.length, "note")), notes.map((f) => h("p", null, f.text))) : null),
     save.kind === "demo"

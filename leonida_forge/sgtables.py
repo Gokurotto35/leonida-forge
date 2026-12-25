@@ -91,7 +91,8 @@ TABLES = {
     "garageplates": lambda t, d: {"PLATE_TEXT_WORDS": t.get("PLATE_TEXT_WORDS", ())},
     # items, guns, clothes
     "itemcatalog": lambda t, d: {
-        "ITEMS": [_pick(e, ("id", "k", "l", "c", "s", "cat", "tg", "n", "t", "g", "b")) for e in t.get("ITEMS", ())],
+        # sn: the mission a story garment comes from; gs: the slot a part takes on one gun, where that differs
+        "ITEMS": [_pick(e, ("id", "k", "l", "c", "s", "gs", "cat", "tg", "sn", "n", "t", "g", "b")) for e in t.get("ITEMS", ())],
         "GUNS": _hexkeys(t.get("GUNS"))},
     "itemnames": lambda t, d: {"NAMES": sorted(set(_texts(t.get("ITEM_NAMES")) + _texts(t.get("SLOT_NAMES")))),
                                "LABELS": _intkeys(t.get("ITEM_LABELS"))},

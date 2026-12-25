@@ -5,6 +5,7 @@ import unittest
 import made_up
 from leonida_forge import cars, gamedata, rows, vehicles
 from leonida_forge.tables import column
+from leonida_forge.web import actions, views
 
 
 def car(s, name):
@@ -87,6 +88,15 @@ class AddTest(unittest.TestCase):
         self.assertEqual(free(), 0)
         with self.assertRaises(cars.CarError):
             cars.add_car(s, cars.find_model("Banshee"))
+
+    def test_cars_that_crashed_a_call_come_with_a_warning(self):
+        s = made_up.save()
+        models = {m["name"]: m for m in views.garage(s)["models"]}
+        warned = {n for n, m in models.items() if m["note"]}
+        self.assertEqual(warned, {"Akane", "'07 Buffalo", "'19 Buffalo", "Coquette", "'70 Ganado", "Sandking XL"})
+        spot = next(g["id"] for g in views.garage(s)["groups"] if g["addable"])
+        done = actions.run(s, "car_add", {"model": models["Coquette"]["model"], "garage": spot})
+        self.assertIn("ScooterBrothers", done.lines[0])
 
     def test_no_build_carries_a_tracker(self):
         for m in cars.models().values():

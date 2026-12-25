@@ -1,9 +1,11 @@
 """Adding guns, finishes and attachments, and fitting owned ones."""
 
 import unittest
+from unittest import mock
 
 import made_up
-from leonida_forge import armory, rows, unlock, weapons
+from leonida_forge import armory, gamedata, health, repair, rows, unlock, weapons
+from leonida_forge.web import actions, views
 
 
 def history(s, who):
@@ -92,17 +94,102 @@ class FinishTest(unittest.TestCase):
         self.assertIn(award["award"], ids)
 
 
-class AttachmentTest(unittest.TestCase):
-    def test_all_of_them_then_fit_one(self):
+    def test_no_more_finishes_than_the_game_keeps(self):
         s = made_up.save()
-        n = len(unlock.missing_gun_parts(s, "lucia"))
-        self.assertEqual(len(unlock.unlock_gun_parts(s, "lucia")), n)
-        self.assertEqual(unlock.missing_gun_parts(s, "lucia"), [])
+        gun = armory.find_gun("Fairview Kalinga .50")                    # it has four, and a player's game crashed with all of them
+        armory.add_gun(s, "lucia", gun, experimental=True)
+        new = [h for h, _ in armory.kits_of(gun) if h not in {r["item"] for r in armory.finishes_on(s, "lucia", gun)}]
+        for kit in new[:2]:
+            armory.add_kit(s, "lucia", gun, kit)
+        self.assertEqual(len(armory.finishes_on(s, "lucia", gun)), 3)
+        with self.assertRaisesRegex(armory.ArmoryError, "never keeps more than 3"):
+            armory.add_kit(s, "lucia", gun, new[2])
+
+        # an older version did add them all
+        with mock.patch.object(armory, "_room_for_a_finish", lambda *_: None):
+            armory.add_kit(s, "lucia", gun, new[2])
+        s = made_up.again(s)
+        self.assertTrue(any("1 gun has more finishes than the game keeps" in f.text for f in health.check(s)))
+        row = views.quick(s)["rows"][0]
+        self.assertEqual((row["action"], row["title"]), ("fix_guns", "Take extra finishes off their guns"))
+        self.assertEqual(actions.run(s, "fix_guns", {}).what, "Took 1 finish off their guns")
+        s = made_up.again(s)
+        self.assertEqual({r["item"]: r["eq"] for r in armory.finishes_on(s, "lucia", gun) if r["item"] in new}, {new[0]: False, new[2]: True})
+        aw = armory._ctx(s, "lucia")[1].get(armory.K_AWARDS)                          # all three are rewards: its award went with it
+        ids = {int(x) & 0xFFFFFFFF for x in aw.get(armory.K_AWARD_IDS).get("$data")}
+        self.assertEqual([armory.reward_kits()[k]["award"] in ids for k in new], [True, False, True])
+        self.assertEqual(len(ids), len(aw.get(armory.K_AWARD_COUNTS).get("$data")))
+        b = s.build()
+        repair._lower_marks(s, {new[1]})
+        self.assertEqual(s.build(), b)                                                # and it isn't marked owned any more
+        self.assertEqual(made_up.errors(s), [])
+        self.assertEqual(repair.overloaded(s, "lucia"), [])
+
+
+def pile_on(s, who):
+    """What "own every attachment" did before 1.0.2: every part that fits, none of them fitted."""
+    db, guids = gamedata.item_db(), rows.GuidCounter(s)
+    i, _, _, main, pg = armory._ctx(s, who)
+    for gun, row in armory.owned_guns(s, who).items():
+        for kit in [k for k in armory._children(main, pg, row["guid"]) if (db.get(k["item"]) or {}).get("b")]:
+            have = {r["item"] for r in armory._children(main, pg, kit["guid"])}
+            parent = [n for n, g in enumerate(pg) if g & rows.M64 == kit["guid"]][0]
+            rows.insert_rows(s, i, 1, parent, [rows.NewRow(h, unlock.part_slot(e, gun), guids.next()) for h, e in sorted(db.items())
+                                               if e.get("k") == "attachment" and "%08x" % gun in (e.get("g") or ()) and h not in have])
+
+
+class AttachmentTest(unittest.TestCase):
+    def as_the_game_keeps_them(self, s, who):
+        _, _, _, main, pg = armory._ctx(s, who)
+        for gun, row in armory.owned_guns(s, who).items():
+            for kit in armory._children(main, pg, row["guid"]):
+                parts, slots = armory._children(main, pg, kit["guid"]), {}
+                for r in parts:
+                    slots.setdefault(r["slot"], []).append(r["eq"])
+                self.assertLessEqual(len(parts), 34, armory.label(gun))
+                for fitted in slots.values():
+                    self.assertLessEqual(len(fitted), 5, armory.label(gun))
+                    self.assertEqual(sum(fitted), 1, armory.label(gun))
+
+    def test_within_what_the_game_keeps_on_a_gun(self):
+        s = made_up.save()
+        for who in ("lucia", "jason"):
+            n = sum(map(len, unlock.missing_gun_parts(s, who).values()))
+            self.assertTrue(n)
+            self.assertEqual(len(unlock.unlock_gun_parts(s, who)), n)
+            self.assertEqual(unlock.missing_gun_parts(s, who), {})
         t = made_up.again(s)
         self.assertEqual(made_up.errors(t), [])
-        for g in weapons.guns(t, "Lucia"):
-            for slot, parts in g.slots().items():
-                self.assertLessEqual(sum(p.equipped for p in parts), 1)         # added, not fitted
+        for who in ("lucia", "jason"):
+            self.as_the_game_keeps_them(t, who)
+            self.assertEqual(repair.crowded_guns(t, who), [])
+
+    def test_a_save_the_old_button_filled_is_put_right(self):
+        s = made_up.save()
+        for who in ("lucia", "jason"):
+            pile_on(s, who)
+        for who in ("lucia", "jason"):
+            self.assertTrue(repair.overloaded(s, who))
+            on = {r["guid"] for r in armory._ctx(s, who)[3] if r["eq"]}
+            _, off, _ = repair.thin_out_guns(s, who)
+            self.assertTrue(off)
+            self.assertLessEqual(on, {r["guid"] for r in armory._ctx(s, who)[3] if r["eq"]})    # what was fitted stays fitted
+        t = made_up.again(s)
+        self.assertEqual(made_up.errors(t), [])
+        for who in ("lucia", "jason"):
+            self.as_the_game_keeps_them(t, who)
+            self.assertEqual(repair.overloaded(t, who), [])
+
+    def test_a_part_that_sits_elsewhere_on_one_gun(self):
+        h, e = next((h, e) for h, e in gamedata.item_db().items() if e.get("gs"))
+        gun, slot = next(iter(e["gs"].items()))
+        self.assertEqual(unlock.part_slot(e, int(gun, 16)), int(slot, 16))
+        self.assertEqual(unlock.part_slot(e, next(int(g, 16) for g in e["g"] if g not in e["gs"])), int(e["s"], 16))
+
+    def test_all_of_them_then_fit_one(self):
+        s = made_up.save()
+        unlock.unlock_gun_parts(s, "lucia")
+        t = made_up.again(s)
         gun = [g for g in weapons.guns(t, "Lucia") if any(len(p) > 1 for p in g.slots().values())][0]
         slot, parts = [(sl, ps) for sl, ps in gun.slots().items() if len(ps) > 1][0]
         want = [p for p in parts if not p.equipped][0]

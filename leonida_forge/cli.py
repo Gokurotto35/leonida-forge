@@ -15,6 +15,8 @@ from .jsav import load as _load_file
 from .joaat import hash_of_key, joaat, key_of
 from .diff import diff
 from .paths import PathError, get_value, resolve, set_value
+from .rows import RowError
+from .unlock import UnlockError
 
 
 def _path(ref: str) -> str:
@@ -700,14 +702,17 @@ def cmd_car_part(a) -> int:
 
 
 def cmd_gun_add(a) -> int:
-    from . import armory
+    from . import armory, story
     s = load(a.save)
     donors = cars_saves(a.builds)
     have = armory.owned_guns(s, a.who)
     if a.all:
-        rec = armory.recipes(donors)
-        picks = sorted((g for g in rec if g not in have and (rec[g].trusted or a.experimental)),
+        rec, later = armory.recipes(donors), story.held_back(s, a.who)
+        picks = sorted((g for g in rec if g not in have and g not in later and (rec[g].trusted or a.experimental)),
                        key=armory.label)
+        wait = [g for g in rec if g in later and g not in have]
+        if wait:
+            print("%d longarms left out: Gear Up still has to sell Jason one" % len(wait))
     elif a.gun:
         try:
             picks = [armory.find_gun(n) for n in a.gun]
@@ -898,10 +903,10 @@ def cmd_properties(a) -> int:
         print("%d properties owned. Not owned:" % len(properties.owned(s)))
         for c in cs:
             print("  %08x  %-34s %-11s %s" % (c["id"], c["label"][:34], c["kind"],
-                  "experimental: " + c["why"] if c["experimental"] else ("sold by Vice City Real Estate" if c["sold"] else "")))
+                  "only with --experimental: " + c["why"] if c["experimental"] else "sold by Vice City Real Estate"))
         print("\ngive: properties SAVE --give <id|all> (EXPERIMENTAL: not tested on a PS5 by anyone yet)")
         return 0
-    ids = [c["id"] for c in cs if not c["experimental"] or a.experimental] if a.give == ["all"] else [int(x, 16) for x in a.give]
+    ids = [c["id"] for c in cs if not c["experimental"]] if a.give == ["all"] else [int(x, 16) for x in a.give]
     for pid in ids:
         try:
             log = properties.give(s, pid, a.experimental)
@@ -964,6 +969,8 @@ def cmd_car_add(a) -> int:
             return 1
         print("%s -> property %s spot %d, plate %s, build: %s (%d parts)%s" % (log["model"], log["property"], log["spot"],
               log["plate"], log["build"], log["words"], ", " + ", ".join(log["children"]) if log["children"] else ""))
+        if m.model in cars.CRASH_WHEN_CALLED:
+            print("note:", cars.CALL_NOTE)
     return _write_out(s, a)
 
 
@@ -988,8 +995,13 @@ def cmd_wardrobe(a) -> int:
     return 0
 
 
-def cmd_clothes(a) -> int:
+def unlock_clothes(who: str) -> set[int]:
     from . import unlock
+    return {int(e["id"], 16) for e in unlock.garment_choices(who, True, True)}
+
+
+def cmd_clothes(a) -> int:
+    from . import story, unlock
     s = load(a.save)
     if a.list is not None:
         from . import catalog
@@ -1000,11 +1012,18 @@ def cmd_clothes(a) -> int:
                 continue
             print("%s %-9s %s  %s" % ("*" if int(e["id"], 16) in have else " ", e.get("cat") or "", e["id"], name))
         return 0
-    if a.all:
-        done = unlock.unlock_all_garments(s, a.who, a.story, a.every_color)
-    else:
-        done = unlock.give_garments(s, a.who, [int(x, 16) for x in a.items])
+    try:
+        if a.all:
+            done = unlock.unlock_all_garments(s, a.who, a.story, a.every_color, a.anyway)
+        else:
+            done = unlock.give_garments(s, a.who, [int(x, 16) for x in a.items], anyway=a.anyway)
+    except unlock.UnlockError as e:
+        print("error: %s (--anyway writes it all the same)" % e)
+        return 1
     print("%d garments added for %s" % (len(done), a.who))
+    later = {} if a.anyway else {h: t for h, t in story.held_back(s, a.who).items() if h in unlock_clothes(a.who)}
+    if a.all and later:
+        print("%d left out: %s still to come" % (len(later), ", ".join(sorted(set(later.values())))))
     return _write_out(s, a) if done else 0
 
 
@@ -1044,8 +1063,32 @@ def cmd_gun_parts(a) -> int:
     from . import unlock
     s = load(a.save)
     done = unlock.unlock_gun_parts(s, a.who)
-    print("%d attachments added (unfitted) for %s's guns" % (len(done), a.who))
+    print("%d attachments added for %s's guns, as many as the game keeps on one" % (len(done), a.who))
     return _write_out(s, a) if done else 0
+
+
+def cmd_repair(a) -> int:
+    from . import armory, repair
+    s = load(a.save)
+    guns = repair.take_back_longarms(s)
+    if guns:
+        print("Jason: took back %d longarms, because Gear Up still has to sell him one" % len(guns))
+    n = len(guns)
+    for who in repair.WHO:
+        todo = repair.overloaded(s, who)
+        for g in todo:
+            print("%s's %s: %s" % (who.title(), armory.label(g["gun"]), ", ".join(
+                "%d %s" % (len(g[k]), what) for k, what in (("finishes", "finishes off"), ("off", "attachments off"), ("fit", "fitted")) if g[k])))
+        if todo:
+            repair.thin_out_guns(s, who)
+        gone = list(repair.take_back_clothes(s, who).values())
+        for title in sorted(set(gone)):
+            print("%s: took back %d garments from %s" % (who.title(), gone.count(title), title))
+        n += len(todo) + len(gone)
+    if not n:
+        print("nothing to repair")
+        return 0
+    return _write_out(s, a)
 
 
 def main(argv=None) -> int:
@@ -1175,6 +1218,7 @@ def main(argv=None) -> int:
     c.add_argument("--all", action="store_true"); c.add_argument("--list", nargs="?", const="")
     c.add_argument("--no-story", dest="story", action="store_false", help="leave out story-only garments (included by default)")
     c.add_argument("--every-color", action="store_true", help="also the colors only seen in edited saves (PS5-tested)")
+    c.add_argument("--anyway", action="store_true", help="also what an unfinished mission still has to give or sell (it can get stuck)")
     c.add_argument("-o", "--out"); c.set_defaults(fn=cmd_clothes)
     c = sub.add_parser("hair", help="change a character's hairstyle (no style: list them)")
     c.add_argument("save"); c.add_argument("who"); c.add_argument("style", nargs="?"); c.add_argument("-o", "--out")
@@ -1182,7 +1226,10 @@ def main(argv=None) -> int:
     c = sub.add_parser("tattoo", help="add and apply a tattoo (no name: list them)")
     c.add_argument("save"); c.add_argument("who"); c.add_argument("name", nargs="?"); c.add_argument("-o", "--out")
     c.set_defaults(fn=cmd_tattoo)
-    c = sub.add_parser("gun-parts", help="every attachment for each gun the character owns, unfitted")
+    c = sub.add_parser("repair", help="take back what a bulk edit added that the game never writes: extra attachments, and "
+                                      "clothes an unfinished mission still has to give")
+    c.add_argument("save"); c.add_argument("-o", "--out"); c.set_defaults(fn=cmd_repair)
+    c = sub.add_parser("gun-parts", help="attachments for each gun the character owns, as many as the game keeps on one")
     c.add_argument("save"); c.add_argument("who"); c.add_argument("-o", "--out"); c.set_defaults(fn=cmd_gun_parts)
     c = sub.add_parser("apply", help="apply a recipe file of edits in one go (all or nothing)")
     c.add_argument("save"); c.add_argument("recipe"); c.add_argument("--dry-run", action="store_true", help="show, don't write")
@@ -1219,6 +1266,9 @@ def main(argv=None) -> int:
         return 0
     except FileNotFoundError as e:
         print("error:", e.strerror and "%s: %s" % (e.strerror, e.filename) or e)
+        return 1
+    except (RowError, UnlockError) as e:     # an edit this save can't take; nothing was written
+        print("error:", e)
         return 1
 
 

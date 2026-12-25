@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import zlib
 
-from . import armory, cars, gamedata, limits, outfits, properties, unlock, vehicles
+from . import armory, cars, gamedata, limits, outfits, properties, story, unlock, vehicles
 from .jsav import CODE_WRAPPER, SCRIPT_WRAPPER, Block, Jsav
 from .joaat import joaat, key_of
 
@@ -295,6 +295,15 @@ def _ledger(bank: int) -> dict:
     return {"$0x6296c122": {"$0x45a134ec": lists}}
 
 
+# The missions that decide what can be given already are all done in the example save.
+FINISHED = tuple(r for m in story.MISSIONS + story.CLOTHES_SHOPPING for r in m.done)
+
+
+def _completion() -> dict:
+    records = [{story.K_ID: _data(r), "$0x56a4ee91": 2} for r in sorted(FINISHED, key=_s32)]
+    return {story.PATH[1]: {story.PATH[2]: {story.PATH[3]: records}}}
+
+
 # ------------------------------------------------------------------------------------------------ the save
 def build() -> Jsav:
     """The made-up save, freshly built (about 60 KB)."""
@@ -319,11 +328,12 @@ def build() -> Jsav:
             ("GameClockHour", 13), ("GameClockMinute", 45), ("GameClockSecond", 0))},
         joaat("PlayerPed"): {key_of(joaat("Position")): {"$x": "-480.500000", "$y": "1213.250000", "$z": "3.380000"}},
     }
-    script = {0x6296C122: _ledger(bank)}
+    script = {0x6296C122: _ledger(bank), story.COMPLETION: _completion()}
     text = lambda o: _numbers(json.dumps(o, separators=(",", ":"))).encode()
     blocks = [Block("code", h, 1, 0, text({key_of(CODE_WRAPPER): {key_of(h): v}})) for h, v in code.items()]
     blocks += [Block("script", h, 1, 0, text({key_of(SCRIPT_WRAPPER): v})) for h, v in script.items()]
-    gaps = [b'{"CodeSaveBlocks":[\r\n'] + [b",\r\n"] * (len(code) - 1) + [b'],\r\n"ScriptSaveBlocks":[\r\n'] + [b"]\r\n}"]
+    gaps = [b'{"CodeSaveBlocks":[\r\n'] + [b",\r\n"] * (len(code) - 1) + [b'],\r\n"ScriptSaveBlocks":[\r\n'] \
+        + [b",\r\n"] * (len(script) - 1) + [b"]\r\n}"]
     save = Jsav(3, bytes(8), blocks, gaps, 0)
     return Jsav.parse(save.build() + bytes(8))
 

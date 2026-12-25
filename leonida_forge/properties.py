@@ -11,8 +11,10 @@ shows a purchase, so this rests on theirs; the property table, garagedata PROPER
   * stats: propertiesowned + 1 for the kinds the game counts (garages, edition and unavailable garages);
   * the checking ledger, for a garage Vice City Real Estate sells: the purchase entry the game writes, for $0 here
     (nothing is paid), the oldest entry dropped when the list holds 100.
-Impound lots are never given. Story-given garages not owned yet (their missions give them), edition garages,
-safehouses and the garages the game never sells need experimental.
+Impound lots are never given. Given only one by one, with experimental, and never offered on the page: homes and other
+places of the story, which on a player's PS5 all showed as the current home and stopped the hotel's valet (Save Garage's
+GitHub issue #544); garages a mission gives, because it isn't known what the mission does when you have its garage already;
+garages that come with GTA+ or a special edition; and the garage the game doesn't have (cars.NOT_IN_GAME).
 """
 
 from __future__ import annotations
@@ -35,7 +37,8 @@ LEDGER_CAP = 100
 LUCIA = 0xC0000002
 REAL_ESTATE, REAL_ESTATE_X706 = 0xBDE010D8, 6980245290434382473     # "Vice City Real Estate" and its fixed value
 OWNED_STAT = joaat("propertiesowned")
-NORMAL = ("garage",)
+STORY_KINDS = ("safehouse", "story", "unavailable")
+NAMES = {0x5C9C70E7: "Y Hotel"}                      # by Save Garage's notes; the tables have no label for it
 
 
 class PropertyError(Exception):
@@ -50,7 +53,7 @@ def table() -> dict[int, dict]:
 
 def label(p: dict) -> str:
     """The property's name, from the table or from the item names; "Unnamed garage (4b6dc92f)" for the few that have none."""
-    name = p.get("label") or catalog.get().item(p["id"])
+    name = NAMES.get(p["id"]) or p.get("label") or catalog.get().item(p["id"])
     if not name.startswith(("0x", "property_")):
         return name
     kind = p["kind"] if p["kind"] in ("garage", "safehouse", "impound") else "property"
@@ -64,15 +67,19 @@ def owned(save: Jsav) -> set[int]:
 
 
 def choices(save: Jsav) -> list[dict]:
+    """The properties a save doesn't own. "experimental": not one the game sells, and "why" says what it is instead."""
+    from .cars import NOT_IN_GAME
     have = owned(save)
     out = []
     for pid, p in sorted(table().items(), key=lambda x: (x[1]["kind"], label(x[1]))):
         if pid in have or p["kind"] == "impound":
             continue
-        normal = p["kind"] in NORMAL and not (p["storyGiven"] and not p["sold"])
+        gone, home, paid = pid in NOT_IN_GAME, p["kind"] in STORY_KINDS, p["kind"] == "edition"
+        normal = p["kind"] == "garage" and p["sold"] and not gone
         out.append({"id": pid, "label": label(p), "kind": p["kind"], "sold": p["sold"], "storyGiven": p["storyGiven"],
-                    "experimental": not normal,
-                    "why": None if normal else ("its mission gives it" if p["storyGiven"] else "the game never sells it")})
+                    "experimental": not normal, "why": None if normal else "the game has no such garage" if gone else
+                    "part of the story: having it early breaks the map" if home else
+                    "it comes with GTA+ or a special edition" if paid else "a mission gives it"})
     return out
 
 

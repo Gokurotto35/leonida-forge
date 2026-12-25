@@ -5,9 +5,10 @@ import io
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import made_up
-from leonida_forge import moneyedit, package
+from leonida_forge import armory, demo, moneyedit, package, story
 from leonida_forge.cli import main
 from leonida_forge.jsav import load
 
@@ -49,6 +50,22 @@ class CommandTest(unittest.TestCase):
         sarc, data = package.read_save(out)
         self.assertEqual(sarc, "SARC0005")
         self.assertNotEqual(data, made_up.raw())
+
+    def test_what_gear_up_still_sells_is_left_out(self):
+        gone = next(m for m in story.MISSIONS if m.title == "Gear Up").done
+        early = os.path.join(self.dir, "early.SARC0001")
+        with mock.patch.object(demo, "FINISHED", tuple(r for r in demo.FINISHED if r not in gone)):
+            with open(early, "wb") as f:
+                f.write(demo.build().build())
+        code, said = run("gun-add", early, "--who", "jason", "--all")
+        self.assertEqual(code, 0)
+        self.assertIn("longarms left out", said)
+        self.assertNotIn("skipped", said)
+        s = load(early)
+        self.assertFalse(set(armory.owned_guns(s, "jason")) & set(story.held_back(s, "jason")))
+
+    def test_a_refusal_is_one_line(self):
+        self.assertEqual(run("tattoo", self.save, "lucia", "no such tattoo"), (1, "error: 0 tattoos match 'no such tattoo'\n"))
 
 
 if __name__ == "__main__":

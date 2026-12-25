@@ -38,18 +38,19 @@ A **recipe** is a text file with one edit on each line, written like the command
 | `car-part SAVE CAR SLOT [PART]` | `car-part my.SARC0013 Tempesta rims` lists them, with a name it fits one |
 | `car-add SAVE CAR ...` | `car-add my.SARC0013 "Comet S2" --plate "LEO FRG"` |
 | `trackers SAVE` | Lists them. `--remove all` or `--remove Baller` |
-| `properties SAVE` | What isn't owned. `--give 1d285cdb` |
+| `properties SAVE` | What isn't owned. `--give 242f09fb` |
 | `gun-add SAVE --who WHO [GUN ...]` | No gun: lists them. `--all` adds every sure one |
-| `gun-parts SAVE WHO` | Every attachment for the guns that character owns |
+| `gun-parts SAVE WHO` | Attachments for the guns that character owns, as many as the game keeps on one |
 | `gun-fit SAVE WHO GUN PART` | `gun-fit my.SARC0013 Jason "Girardi ES9" "sight:Standard"` |
 | `gun-kit SAVE WHO GUN FINISH` | Puts on a finish the character owns |
 | `gun-finish SAVE --who WHO GUN [FINISH ...]` | No finish: lists them. Adds one and puts it on |
-| `clothes SAVE WHO [GARMENT ...]` | `--list hat` shows the choices, `--all --every-color` gives everything |
+| `clothes SAVE WHO [GARMENT ...]` | `--list hat` shows the choices, `--all --every-color` gives everything. Clothes a mission still has to give stay out (`--anyway` adds them) |
 | `hair SAVE WHO [STYLE]`, `tattoo SAVE WHO [NAME]` | Without a name: lists them |
 | `outfits SAVE`, `outfit-save`, `outfit-copy`, `outfit-clear` | Saved outfits: list, save what's worn or named garments, copy from another save, clear |
 | `clock SAVE 09:30`, `position SAVE X Y Z` | When and where the game starts. Not tested on a PS5 |
 | `set SAVE PATH VALUE` | Any single value, for example `set my.SARC0013 code/SimpleVariables/GameClockHour 7` |
 | `unlock-fix SAVE` | Shows owned garments and finishes that an earlier edit left hidden |
+| `repair SAVE` | Takes back what an earlier bulk edit added that can crash the game or get a mission stuck: extra attachments and finishes, and clothes and guns the story still needs |
 
 ## Looking
 

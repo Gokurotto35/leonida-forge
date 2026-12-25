@@ -146,6 +146,8 @@ input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; poin
 .changes ul { list-style: none; font-size: 14px; color: var(--soft); }
 .changes ul li { border: 0; padding: 2px 0; }
 .check { font-size: 15px; line-height: 1.45; }
+.check ul { padding-left: 18px; }
+.check li { margin-top: 6px; }
 .check-bad { color: var(--bad); }
 .panel .btn-final { width: 100%; }
 
@@ -181,6 +183,7 @@ input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; poin
 .garage { margin-top: 26px; }
 .garage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 8px; }
 .garage-head h2 { font-size: 24px; }
+.garage > p { padding-bottom: 14px; }
 .car-plate { width: 132px !important; height: 42px; padding: 0 6px !important; text-align: center; background: var(--plate) !important; border-radius: 9px; font: 600 25px/1 var(--sign);
   letter-spacing: .06em; text-transform: uppercase; text-shadow: var(--emboss); }
 .car-plate:disabled { color: var(--soft); border-style: dashed; cursor: not-allowed; }

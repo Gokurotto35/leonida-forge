@@ -31,7 +31,7 @@ import struct
 from collections import Counter
 from dataclasses import dataclass
 
-from . import gamedata, rawjson, rows, stats
+from . import gamedata, rawjson, rows, stats, story
 from .inventory import INVENTORY_BLOCK
 from .jsav import Jsav
 from .joaat import joaat
@@ -51,6 +51,11 @@ NOT_STANDARD = {joaat(n) for n in ("weaponspec_melee_bat_metal", "weaponspec_mel
                                    "weaponspec_melee_knife_fixed", "weaponspec_rpg_homing_default")}
 UNLOCK_IDS, UNLOCK_STATES = "UnlockItemHashArray", "UnlockItemPackedDataArray"
 OWNED_VARIANT = 15
+# The most finishes the game itself keeps on a gun: 3, and more on ten guns (Save Garage's engine/items.py, from the saves
+# of several players; a gun given more was among the edits a game crashed after).
+FINISHES_MOST = 3
+MORE_FINISHES = {0x298D4E30: 8, 0x63701876: 6, 0x241C85A2: 6, 0x5875B5DC: 7, 0x5DD5E66D: 5, 0x362C337E: 4, 0xB0942FB7: 4,
+                 0x13A8DC79: 4, 0xF238661C: 4, 0x817F229B: 4}
 
 
 class ArmoryError(Exception):
@@ -113,6 +118,23 @@ def owned_guns(save: Jsav, who: str) -> dict[int, dict]:
     """gun hash -> its weapons-list row (the stored or carried one)."""
     _, _, weap, _, _ = _ctx(save, who)
     return {r["item"]: r for r in weap if r["slot"] == S_OWNED}
+
+
+def finishes_most(gun: int) -> int:
+    return MORE_FINISHES.get(gun, FINISHES_MOST)
+
+
+def finishes_on(save: Jsav, who: str, gun: int) -> list[dict]:
+    """The rows of the finishes a character's gun has."""
+    _, _, _, main, pg = _ctx(save, who)
+    g = owned_guns(save, who).get(gun)
+    return [r for r in _children(main, pg, g["guid"]) if (gamedata.item_db().get(r["item"]) or {}).get("k") == "weapon_kit"] if g else []
+
+
+def _room_for_a_finish(save: Jsav, who: str, gun: int) -> None:
+    if len(finishes_on(save, who, gun)) >= finishes_most(gun):
+        raise ArmoryError("The game never keeps more than %d finishes on the %s, and %s's has that many."
+                          % (finishes_most(gun), label(gun), who.title()))
 
 
 def held_guns(save: Jsav, who: str) -> set[int]:
@@ -273,6 +295,10 @@ def add_gun(save: Jsav, who: str, gun: int, donors=(), experimental: bool = Fals
     i, inv, weap, main, pg = _ctx(save, who)
     if gun in held_guns(save, who):
         raise ArmoryError("%s already has the %s" % (who.title(), label(gun)))
+    mission = story.held_back(save, who).get(gun)
+    if mission:
+        raise ArmoryError("%s: %s still has to sell Jason a longarm. With every one owned there is nothing left to buy, and the "
+                          "mission gets stuck. Finish it first." % (label(gun), mission))
     rec = recipes(donors).get(gun)
     if rec is None:
         raise ArmoryError("%s: no recipe (its standard kit and factory parts aren't known)" % label(gun))
@@ -367,6 +393,7 @@ def add_kit(save: Jsav, who: str, gun: int, kit: int, donors=(), equip: bool = T
     kits = [r for r in _children(main, pg, g["guid"]) if (gamedata.item_db().get(r["item"]) or {}).get("k") == "weapon_kit"]
     if kit in {r["item"] for r in kits}:
         raise ArmoryError("the %s already has %s" % (label(gun), label(kit)))
+    _room_for_a_finish(save, who, gun)
     base = bool(e.get("b"))
     rec = recipes(donors).get(gun)
     parts = rec.parts if base and rec and rec.kit == kit else ()
@@ -408,6 +435,19 @@ def reward_kits() -> dict[int, dict]:
     return out
 
 
+def drop_awards(save: Jsav, who: str, kits: set[int]) -> int:
+    """Take the award ids of reward kits back out of the character's AwardIds, with their counts. Returns how many."""
+    ids = {r["award"] for k, r in reward_kits().items() if k in kits}
+    aw = _ctx(save, who)[1].get(K_AWARDS)
+    have, counts = (raw_column(aw, k) or [] for k in (K_AWARD_IDS, K_AWARD_COUNTS)) if isinstance(aw, rawjson.Obj) else ([], [])
+    gone = [n for n, x in enumerate(have) if int(x) & M32 in ids]
+    for n in reversed(gone):
+        del have[n], counts[n]
+    if gone:
+        save.block(INVENTORY_BLOCK).touch()
+    return len(gone)
+
+
 def add_reward_kit(save: Jsav, who: str, kit: int, donors=()) -> dict:
     """A reward or ex-con finish the way a pickup holds it: the kit row under the gun, equipped (the gun's kit in use
     unequipped), unlock state 15, the compendium, and the award id in the character's AwardIds with its count 1.
@@ -422,6 +462,7 @@ def add_reward_kit(save: Jsav, who: str, kit: int, donors=()) -> dict:
     kits = [x for x in _children(main, pg, g["guid"]) if x["slot"] == r["slot"]]
     if kit in {x["item"] for x in kits}:
         raise ArmoryError("the %s already has %s" % (label(r["gun"]), label(kit)))
+    _room_for_a_finish(save, who, r["gun"])
     for x in kits:
         if x["eq"]:
             _unequip(save, i, x["row"])

@@ -18,7 +18,7 @@ const people = Object.entries(NAME);
 function quick(d) {
   return h("div", { class: "rows" }, d.rows.map((r) => row(
     [h("h3", null, r.title), h("p", { class: "soft" }, r.detail), test(r)],
-    r.left ? btn(r.button, (b) => act(b, r.action, r.args), { quiet: false, key: "quick/" + r.action, "aria-label": r.title }) : h("span", { class: "done" }, "Done"))));
+    r.left ? btn(r.button, (b) => act(b, r.action, r.args), { quiet: false, key: "quick/" + r.action, "aria-label": r.title, disabled: r.wait }) : h("span", { class: "done" }, "Done"))));
 }
 
 // ------------------------------------------------------------------ money and items
@@ -103,25 +103,23 @@ function addCar(g, d) {
   const key = "add/" + g.id;
   const plate = h("input", { type: "text", class: "car-plate", maxlength: 9, placeholder: d.defaultPlate, spellcheck: "false", autocomplete: "off", "aria-label": "Plate for the new car" });
   const add = btn("Add it", (b) => act(b, "car_add", { model: list.picked.model, garage: g.id, plate: plate.value }), { quiet: false, disabled: true, key: key + "/go" });
-  const list = picker({ label: "Car to add to " + g.name, placeholder: "Add a car: search " + d.models.length, options: d.models, focusKey: key, onPick: () => { add.disabled = false; } });
-  return h("div", { class: "row" }, h("div", { class: "row-lead" }, plate, list), h("div", { class: "row-end" }, h("span", { class: "small soft" }, count(g.free, "free spot")), add));
+  const note = h("p", { class: "small soft wide", role: "status", hidden: true });
+  const list = picker({ label: "Car to add to " + g.name, placeholder: "Add a car: search " + d.models.length, options: d.models, focusKey: key, onPick: (m) => { add.disabled = false; note.textContent = m.note; note.hidden = !m.note; } });
+  return h("div", { class: "row" }, h("div", { class: "row-lead" }, plate, list), h("div", { class: "row-end" }, h("span", { class: "small soft" }, count(g.free, "free spot")), add), note);
 }
 
 function carsPage(d) {
-  const owned = d.groups.filter((g) => g.cars.length || g.addable);
-  const forSale = d.properties.filter((p) => p.sold), other = d.properties.filter((p) => !p.sold);
-  const give = (p, anyway) => row(h("h3", null, p.name), btn("Get it", (b) => act(b, "property_give", { id: p.id, anyway }), { key: "prop/" + p.id, "aria-label": "Get " + p.name }));
+  const owned = d.groups.filter((g) => g.cars.length || g.addable || g.gone);
+  const give = (p) => row(h("h3", null, p.name), btn("Get it", (b) => act(b, "property_give", { id: p.id }), { key: "prop/" + p.id, "aria-label": "Get " + p.name }));
   return [
     legend(["yes", "Tested on a PS5: plates and rims"], ["same", TEST.same + ": removing trackers"], ["no", "Not tested on a PS5 yet: adding cars, other parts, and getting a garage"]),
     owned.some((g) => g.addable) ? null : h("p", { class: "soft gap-l" }, "Every garage spot is taken. Get another garage below to add a car."),
     owned.map((g) => h("section", { class: "garage" }, h("div", { class: "garage-head" }, h("h2", null, g.name),
-      g.spots !== null && h("span", { class: "small soft" }, g.free ? g.free + " of " + count(g.spots, "spot") + " free" : "full")),
+      g.spots !== null && !g.gone && h("span", { class: "small soft" }, g.free ? g.free + " of " + count(g.spots, "spot") + " free" : "full")),
+      g.gone && h("p", { class: "soft" }, "The game has no such garage, so you can't get to a car parked in it. An earlier edit put it in this save."),
       h("div", { class: "rows" }, g.cars.map((c) => carRow(c, d)), g.addable && addCar(g, d)))),
     block("Get a garage", "Recorded the way the game records a purchase, for $0.",
-      h("div", { class: "rows" }, forSale.length ? forSale.map((p) => give(p, false)) : row(h("p", { class: "soft" }, "You own every garage the game sells."), null)),
-      other.length ? fold("props", h("h3", null, "Places the game doesn't sell"),
-        h("p", { class: "soft" }, "The story gives these, or nothing does. A place you're not meant to have yet could confuse the story, so send an unedited copy of your save along with it."),
-        h("div", { class: "rows gap-l" }, other.map((p) => give(p, true)))) : null)];
+      h("div", { class: "rows" }, d.properties.length ? d.properties.map(give) : row(h("p", { class: "soft" }, "You own every garage the game sells."), null)))];
 }
 
 // ------------------------------------------------------------------ guns
@@ -132,10 +130,10 @@ function gunFold(who, g, d) {
   if (g.finishes.length > 1) {
     const kit = h("select", { "aria-label": "Finish of the " + g.name, "data-focus": key + "/kit" },
       h("optgroup", { label: "Owned" }, mine.map((f) => h("option", { value: f.kit, selected: f.on }, f.name))),
-      rest.length ? h("optgroup", { label: "Not owned yet" }, rest.map((f) => h("option", { value: f.kit }, f.name))) : null);
+      rest.length && !g.most ? h("optgroup", { label: "Not owned yet" }, rest.map((f) => h("option", { value: f.kit }, f.name))) : null);
     const put = btn("Put it on", (b) => act(b, "gun_finish", { who, gun: g.gun, kit: kit.value }), { key: key + "/put", disabled: true });
     kit.addEventListener("change", () => { put.disabled = !!on && kit.value === on.kit; put.textContent = rest.some((f) => f.kit === kit.value) ? "Add it and put it on" : "Put it on"; });
-    out.push([h("span", { class: "label" }, "Finish"), kit, put]);
+    if (mine.length > 1 || !g.most) out.push([h("span", { class: "label" }, "Finish"), kit, put]);
   }
   for (const [n, s] of g.slots.entries()) {
     if (s.parts.length < 2) continue;
@@ -148,6 +146,7 @@ function gunFold(who, g, d) {
   const fixed = g.slots.filter((s) => s.parts.length === 1 && s.parts[0].on && s.name !== "Other part").map((s) => s.name.toLowerCase() + " " + s.parts[0].name);
   return fold(key, [h("h3", null, g.name), h("span", { class: "soft small" }, g.finish)],
     out.length ? h("div", { class: "pairs" }, out) : h("p", { class: "soft" }, "Nothing to change on this one."),
+    g.most && rest.length ? h("p", { class: "small soft gap-l" }, "It has " + g.most + " finishes, the most the game keeps on this gun.") : null,
     fixed.length ? h("p", { class: "small soft gap-l" }, "Only one owned: " + fixed.join(", ") + ".") : null);
 }
 
@@ -164,8 +163,8 @@ function gunsPage(d) {
     const sure = adder(true), unsure = adder(false);
     return [
       h("div", { class: "rows" },
-        sure && tall([h("h3", null, "Add a gun"), h("p", { class: "soft" }, "It comes with its standard parts. Take it out of your car's trunk."), test(d.status.gun_add)], sure),
-        w.partsMissing ? row([h("h3", null, "Every attachment for " + NAME[who] + "'s guns"), h("p", { class: "soft" }, count(w.partsMissing, "attachment") + " to add. They're added, not fitted."), test(d.status.gun_parts)],
+        (sure || w.later) && tall([h("h3", null, "Add a gun"), h("p", { class: "soft" }, "It comes with its standard parts. Take it out of your car's trunk." + (w.later ? " " + w.later : "")), test(d.status.gun_add)], sure),
+        w.partsMissing ? row([h("h3", null, "Attachments for " + NAME[who] + "'s guns"), h("p", { class: "soft" }, count(w.partsMissing, "attachment") + " to add, as many as the game keeps on a gun. The first one in an empty slot goes on."), test(d.status.gun_parts)],
           btn("Add them", (b) => act(b, "gun_parts", { who }), { quiet: false, key: "gunparts" })) : null),
       block(NAME[who] + "'s guns", "Open one to change its finish or fit other parts.",
         legend(["yes", "Tested on a PS5: a finish " + NAME[who] + " owns, and owned parts"], ["no", "Not tested on a PS5 yet: a finish " + NAME[who] + " doesn't own"]),
@@ -190,9 +189,9 @@ function clothesPage(d) {
     const ink = picker({ label: "Tattoo to add", placeholder: "Search " + count(w.tattoos.length, "tattoo"), options: w.tattoos, focusKey: "ink", onPick: () => { inkAdd.disabled = false; } });
     return [
       h("div", { class: "rows" },
-        row([h("h3", null, "Every garment in every color"), h("p", { class: "soft" }, w.missing ? count(w.missing, "garment") + " to add. " + NAME[who] + " owns " + w.owned.toLocaleString("en-US") + "." : NAME[who] + " owns everything we can add."), test(d.status.clothes_all)],
-          w.missing ? btn("Add them all", (b) => act(b, "clothes_all", { who }), { quiet: false, key: "clothes/all" }) : h("span", { class: "done" }, "Done")),
-        w.missing ? tall([h("h3", null, "One garment"), test(d.status.garment_add)], garment, garmentAdd) : null,
+        row([h("h3", null, "Every garment in every color"), h("p", { class: "soft" }, w.wait || (w.all ? count(w.all, "garment") + " to add. " + NAME[who] + " owns " + w.owned.toLocaleString("en-US") + "." : NAME[who] + " owns everything we can add.") + (w.leftOut ? " " + w.leftOut : "")), test(d.status.clothes_all)],
+          w.all || w.wait ? btn("Add them all", (b) => act(b, "clothes_all", { who }), { quiet: false, key: "clothes/all", disabled: !!w.wait }) : h("span", { class: "done" }, "Done")),
+        w.missing ? tall([h("h3", null, "One garment"), w.watches ? h("p", { class: "soft" }, "The luxury watches are in this list. Get them in the game first if you want to finish the gang hideouts.") : null, test(d.status.garment_add)], garment, garmentAdd) : null,
         tall([h("h3", null, "Hair"), test(d.status.hair)], hair, hairSet),
         tall([h("h3", null, "Tattoo"), h("p", { class: "soft" }, w.tattoosOn.length ? NAME[who] + " has " + w.tattoosOn.join(", ") + "." : "None yet."), test(d.status.tattoo)], ink, inkAdd)),
       block("Outfits", null, legend(["same", TEST.same + ": saving and making outfits"], ["no", "Not tested on a PS5 yet: clearing one"]),

@@ -4,9 +4,36 @@ import unittest
 
 import made_up
 from leonida_forge import cars, properties
+from leonida_forge.web import actions, views
 
 
 class PropertyTest(unittest.TestCase):
+    def test_only_garages_the_game_sells_are_offered(self):
+        """Homes of the story broke the map on a player's PS5, and one garage isn't in the game at all."""
+        s = made_up.save()
+        offered = {int(p["id"], 16) for p in views.garage(s)["properties"]}
+        table = properties.table()
+        self.assertTrue(offered and all(table[p]["kind"] == "garage" and table[p]["sold"] for p in offered))
+        self.assertFalse(offered & cars.NOT_IN_GAME)
+        for c in properties.choices(s):
+            if c["id"] not in offered:
+                with self.assertRaises(actions.ActionError, msg=c["label"]):
+                    actions.run(s, "property_give", {"id": "%08x" % c["id"]})
+
+    def test_a_garage_that_is_not_in_the_game_takes_no_cars(self):
+        s = made_up.save()
+        gone = next(iter(cars.NOT_IN_GAME))
+        properties.give(s, gone, experimental=True)                     # as this tool did before 1.0.2
+        g = next(g for g in cars.garages(s) if g.prop == gone)
+        shown = next(x for x in views.garage(s)["groups"] if x["id"] == "%016x" % g.guid)
+        self.assertEqual((shown["addable"], shown["gone"]), (False, True))
+        with self.assertRaisesRegex(cars.CarError, "no such garage"):
+            cars.add_car(s, cars.find_model("Banshee"), g)
+        for _ in range(sum(len(x.free()) for x in cars.garages(s) if not x.ambient and x.prop != gone)):
+            cars.add_car(s, cars.find_model("Banshee"))                 # fills the real ones
+        with self.assertRaisesRegex(cars.CarError, "no free garage spot"):
+            cars.add_car(s, cars.find_model("Banshee"))
+
     def test_one_the_game_sells(self):
         s = made_up.save()
         spots = sum(len(g.free()) for g in cars.garages(s) if not g.ambient)

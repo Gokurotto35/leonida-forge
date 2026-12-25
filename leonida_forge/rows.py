@@ -20,6 +20,7 @@ What the game writes (watched in the owner's before/after saves, 11 Dec 2026, do
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass
 
@@ -38,7 +39,7 @@ APPEARANCE_BLOCK = 0x9653B39D
 CHARACTERS = {"jason": "0x072b3ff4", "lucia": "0xd058819f"}   # PlayerAppearance $key per character
 BASE_LOOK = "0x3db5f65a"
 KITS, KIT_NAME, STATE_NAME, STATE_BASE = "$0xfb5bb20d", "$0x65121749", "$0x3eaddcd7", "0x44e21c90"
-SLOT_TATTOO, SLOT_HAIR = 0x1E13E02C, 0x68146FBF
+SLOT_TATTOO, SLOT_HAIR, SLOT_HAIR_COLOR = 0x1E13E02C, 0x68146FBF, 0xC428C925
 
 
 class RowError(Exception):
@@ -200,22 +201,32 @@ def parent_index(save: Jsav, inv_i: int, guid: int, add: bool = False) -> int | 
 
 
 def remove_row(save: Jsav, inv_i: int, L: int, row: int) -> None:
+    remove_rows(save, inv_i, L, {row})
+
+
+def remove_rows(save: Jsav, inv_i: int, L: int, which: set[int]) -> None:
+    """Take rows out of a list, close up the rest, and do the same in Items."""
+    if not which:
+        return
     inv = _inv(save, inv_i)
     lst = _list(save, inv_i, L)
-    n = _row_count(lst)
-    if not 0 <= row < n:
-        raise RowError("no row %d" % row)
+    n, gone = _row_count(lst), sorted(which)
+    if gone[0] < 0 or gone[-1] >= n:
+        raise RowError("no row %d" % (gone[0] if gone[0] < 0 else gone[-1]))
     for key, val in lst:
         data = val.get("$data") if isinstance(val, Obj) else val
         if isinstance(data, list) and len(data) == n:
-            del data[row]
-    items = raw_column(inv, "Items")
-    gone = (row << 4) | L
-    items[:] = [e for e in items if int(e) != gone]
-    for i, e in enumerate(items):
+            data[:] = [x for r, x in enumerate(data) if r not in which]
+    items, left = raw_column(inv, "Items"), []
+    for e in items:
         v = int(e)
-        if v & 15 == L and (v >> 4) > row:
-            items[i] = _num(v - 16)
+        if v & 15 == L:
+            if v >> 4 in which:
+                continue
+            before = bisect_left(gone, v >> 4)
+            e = _num(v - 16 * before) if before else e
+        left.append(e)
+    items[:] = left
     save.block(INVENTORY_BLOCK).touch()
 
 
@@ -224,7 +235,7 @@ def drop_parent_if_unused(save: Jsav, inv_i: int, pidx: int) -> bool:
     child), moving every later index down one."""
     inv = _inv(save, inv_i)
     lists = [inv.get(k) for k in LIST_KEYS.values() if inv.get(k) is not None]
-    cols = [raw_column(l, "ParentGuidIndices") for l in lists]
+    cols = [c for c in (raw_column(l, "ParentGuidIndices") for l in lists) if c is not None]     # Jason's has no cars
     if any(int(x) == pidx for c in cols for x in c):
         return False
     pg = raw_column(inv, "ParentGuids")
@@ -324,11 +335,12 @@ def remove_kit(save: Jsav, who: str, item: int) -> None:
 
 
 def _wardrobe_parent_main(save: Jsav, i: int) -> int:
-    """The wardrobe container's index for main-list cosmetics: the parent of the hair row."""
+    """The wardrobe container's index for main-list cosmetics: the parent of the hair, its color or a tattoo. (A hairstyle
+    from the story has no row, but its color does.)"""
     for r in rows_of(save, i, 1):
-        if r["slot"] == SLOT_HAIR:
+        if r["slot"] in (SLOT_HAIR, SLOT_HAIR_COLOR, SLOT_TATTOO):
             return r["parent"]
-    raise RowError("no hair row to find the wardrobe container")
+    raise RowError("This save has no wardrobe to put it in yet. Play past the prologue first.")
 
 
 def give_tattoo(save: Jsav, who: str, item: int, guids: GuidCounter) -> bool:
@@ -351,8 +363,12 @@ def set_hair(save: Jsav, who: str, item: int, guids: GuidCounter) -> int | None:
     """Swap the character's hairstyle; returns the old style's item (None when already this style)."""
     i = inventory_index(save, who)
     old = [r for r in rows_of(save, i, 1) if r["slot"] == SLOT_HAIR]
-    if len(old) != 1:
-        raise RowError("expected one hair row, found %d" % len(old))
+    if len(old) > 1:
+        raise RowError("%s has %d hairstyles in this save, and the game keeps one. Take the extra ones out in the editor "
+                       "that added them first." % (who.title(), len(old)))
+    if not old or old[0]["item"] not in kit_names(save, who):      # changing it would leave two kinds of hair in the look
+        raise RowError("%s is wearing a hairstyle from the story. Get a haircut in the game first, then you can change it "
+                       "here." % who.title())
     old = old[0]
     if old["item"] == item:
         return None

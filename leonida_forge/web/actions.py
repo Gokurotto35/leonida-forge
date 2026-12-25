@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
-from .. import (armory, cars, catalog, edits, gamedata, itemedit, limits, moneyedit, outfits, properties, rows, stats, unlock,
+from .. import (armory, cars, catalog, edits, gamedata, itemedit, limits, moneyedit, outfits, properties, repair, rows, stats, story, unlock,
                 vehicles, weapons, world)
 from ..jsav import Jsav
 
@@ -32,7 +32,7 @@ STATUS = {
     "gun_add": "same", "gun_parts": "no", "gun_finish": "no", "gun_kit": "yes", "gun_fit": "yes",
     "clothes_all": "yes", "garment_add": "yes", "hair": "yes", "tattoo": "yes",
     "outfit_save": "same", "outfit_build": "same", "outfit_clear": "no",
-    "clock": "no", "position": "no", "stat": "no", "recipe": "",
+    "clock": "no", "position": "no", "stat": "no", "recipe": "", "fix_guns": "no", "fix_clothes": "no", "fix_longarms": "no",
 }
 NOTE = {"car_part": "Rims are tested on a PS5. Other parts work the same way but aren't tested yet."}
 
@@ -78,9 +78,10 @@ def donors(save: Jsav) -> list[Jsav]:
 
 
 def confirmed_guns(save: Jsav, who: str) -> list[int]:
-    """The guns a character doesn't hold that a game-written recipe is known for (no thrown weapons)."""
-    have = armory.held_guns(save, who)
-    return [g for g, r in armory.recipes(donors(save)).items() if g not in have and r.trusted and not r.thrown]
+    """The guns a character doesn't hold that a game-written recipe is known for (no thrown weapons, and none a mission
+    still has to sell)."""
+    skip = armory.held_guns(save, who) | set(story.held_back(save, who))
+    return [g for g, r in armory.recipes(donors(save)).items() if g not in skip and r.trusted and not r.thrown]
 
 
 # ------------------------------------------------------------------------------------------------ money and items
@@ -163,11 +164,14 @@ def car_add(save: Jsav, a: dict) -> Done:
         raise ActionError("That garage isn't there any more. Reload the page.")
     cars.add_car(save, model, where[0], None, a.get("plate") or cars.DEFAULT_PLATE, donors(save))
     p = properties.table().get(where[0].prop)
-    return Done("Added a %s to %s" % (model.label, properties.label(p) if p else "the garage"))
+    return Done("Added a %s to %s" % (model.label, properties.label(p) if p else "the garage"),
+                [cars.CALL_NOTE] if model.model in cars.CRASH_WHEN_CALLED else [])
 
 
 def property_give(save: Jsav, a: dict) -> Done:
-    log = properties.give(save, _hash(a["id"]), bool(a.get("anyway")))
+    if _hash(a["id"]) not in {c["id"] for c in properties.choices(save) if not c["experimental"]}:
+        raise ActionError("Pick a garage from the list.")
+    log = properties.give(save, _hash(a["id"]))
     return Done("Got %s" % properties.label(properties.table()[_hash(a["id"])]),
                 ["Recorded as a $0 purchase"] if isinstance(log["ledger"], dict) else [])
 
@@ -215,7 +219,32 @@ def gun_fit(save: Jsav, a: dict) -> Done:
                 ["Took off %s" % ", ".join(p.name for p in off)] if off else []) if off or part.equipped else Done("")
 
 
+def fix_guns(save: Jsav, a: dict) -> Done:
+    n = {who: repair.thin_out_guns(save, who) for who in WHO if repair.overloaded(save, who)}
+    if not n:
+        return Done("")
+    took = lambda finishes, off: " and ".join(x for x in (off and _count(off, "attachment"),
+                                                         finishes and "%d finish%s" % (finishes, "" if finishes == 1 else "es")) if x)
+    finishes, off, fit = (sum(x[k] for x in n.values()) for k in range(3))
+    return Done("Took %s off their guns" % took(finishes, off) if off or finishes else "Fitted %s" % _count(fit, "loose attachment"),
+                ["%s: %s" % (w.title(), ", ".join(x for x in (took(a, b) and took(a, b) + " taken off", c and "%d fitted" % c) if x))
+                 for w, (a, b, c) in n.items()])
+
+
+def fix_longarms(save: Jsav, a: dict) -> Done:
+    gone = repair.take_back_longarms(save)
+    return Done("Took back %s from Jason" % _count(len(gone), "gun"), [armory.label(g) for g in gone]) if gone else Done("")
+
+
 # ------------------------------------------------------------------------------------------------ clothes
+def fix_clothes(save: Jsav, a: dict) -> Done:
+    gone = {who: repair.take_back_clothes(save, who) for who in WHO}
+    lines = ["%s: %s (from %s)" % (w.title(), _garment(h), t) for w, g in gone.items() for h, t in g.items() if t != repair.STORES]
+    lines += ["%s: %s from the stores" % (w.title(), _count(n, "garment")) for w, g in gone.items()
+              if (n := list(g.values()).count(repair.STORES))]
+    return Done("Took back %s" % _count(sum(map(len, gone.values())), "garment"), lines) if lines else Done("")
+
+
 def clothes_all(save: Jsav, a: dict) -> Done:
     n = {who: len(unlock.unlock_all_garments(save, who, True, True)) for who in _both(a.get("who"))}
     return Done("Added %s" % _count(sum(n.values()), "garment"), ["%s: %s" % (w.title(), "{:,}".format(x)) for w, x in n.items() if x]) \

@@ -18,6 +18,7 @@ A real PS5 loaded a save with the edit, and it showed in the game.
 | Another save slot | 9 Dec 2026 | slot 2 loaded as slot 5 |
 | Garments, hair, a tattoo, a new gun part | 11 Dec 2026 | in the wardrobes and wearable, and still there after saving again |
 | Every garment in every color | 11 Dec 2026 | 2,121 more garments, shown as owned |
+| That same save, played on | 11 to 25 Dec 2026 | still fine after two weeks |
 
 ## Writes the same data as Save Garage's PS5-tested edit
 
@@ -38,10 +39,28 @@ with one of these.
 
 - Adding a car. It matches Save Garage's except that we leave out five wear rows the game never writes for a parked car
 - Car parts other than rims
-- Getting a garage or another property
-- Adding every attachment at once, and putting on a finish the character doesn't own yet
+- Getting a garage
+- Adding many attachments at once (the same rows Save Garage writes for them), and putting on a finish the character
+  doesn't own yet
+- The repairs in Quick edits. They write the same bytes as Save Garage's own, except where attachments come off
 - Guns from the "less sure" list, and thrown weapons
 - Clearing an outfit
 - Time of day, position, single stats, and removing money the game won't spend
 
 If you test one, please open an issue and say what you saw. Don't attach your save: it holds your PlayStation account ID.
+
+## What Leonida Forge won't do, and why
+
+Players of other editors ran into these. Save Garage's makers collected the reports and worked out the causes.
+
+| It won't | Because |
+|---|---|
+| Give clothes a mission still has to give | Players who owned them early got stuck. In Bird in the Hand the wardrobe showed only "Exit" |
+| Give every garment while Afternoon Delight or Watch It is ahead | Those send you to buy clothes, and a player who owned them all couldn't go on |
+| Give Jason a longarm before Gear Up | The mission wants him to buy one, and the shop had none left to sell |
+| Put more on a gun than the game does: 34 attachments, 5 of them for one slot, and 3 finishes (more on ten guns) | Games crashed |
+| Add luxury watches in bulk | A gang hideout may never count as finished if you own its watch first |
+| Add body armor vests | The game keeps one. With more, a vest bought in a color turned black again |
+| Offer homes from the story | Having them early made every home show as the current one, and the hotel's valet stopped |
+| Offer garages that a mission gives | We don't know what the mission does when you already have its garage |
+| Offer "Ocean Beach garage" | It's in the game's lists but not in the game, so a car parked there can't be reached |

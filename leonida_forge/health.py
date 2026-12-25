@@ -12,9 +12,11 @@ What is checked (each rule says where it comes from):
   parents    every ParentGuidIndices value is -1 or points into ParentGuids, and every ParentGuids entry is the Guid
              of a row (Save Garage)
   items      Items lists every row exactly once as (row << 4) | list number, and nothing else; its size stays under
-             5,328 (the most a PS5 loaded, Save Garage's money.py), with a note past 4,095
+             5,492 (the most known in a save the game wrote and nobody edited, Save Garage's money.py)
   limits     carried consumables and ammo at or under their limits (our PS5 test: the game cuts higher values)
-  guns       at most one fitted part per attachment slot, one active kit per gun (game-written saves: 242 of 242)
+  guns       at most one fitted part per attachment slot, one active kit per gun (game-written saves: 242 of 242), and no
+             more attachments than the game keeps on one gun (repair.py)
+  story      no clothes that a mission still has to give (repair.py, story.py)
   wardrobe   at most one worn garment per wardrobe slot
   vehicles   every record's layout and CRC-32; every car's SaveKey names an existing record
   money      the BuckMe balance agrees with the newest ledger entry (BuckMe shows the ledger's figure)
@@ -31,7 +33,7 @@ from .jsav import Jsav
 from .tables import column, field
 from .tree import LISTS, inventories
 
-ITEMS_MAX, ITEMS_USUAL = 5328, 4095
+ITEMS_MOST = 5492
 LIST_NUMBER = {key: n for n, key in enumerate(LISTS, 1)}          # main 1, vehicles 2, weapons 3, wardrobe 4, character 5
 
 
@@ -96,11 +98,9 @@ def check(save: Jsav, original: bytes | None = None) -> list[Finding]:
             add("error", "items", "%s: %d row(s) not listed in Items (the game ignores them)" % (who, sum(missing.values())))
         if extra:
             add("error", "items", "%s: %d Items entr(y/ies) for no row, or listed twice" % (who, sum(extra.values())))
-        if len(items) > ITEMS_MAX:
-            add("error", "items", "%s: %d Items, more than the %d a PS5 has loaded" % (who, len(items), ITEMS_MAX))
-        elif len(items) > ITEMS_USUAL:
-            add("info", "items", "{} holds {:,} things. The game's own saves stay under {:,}, but a PS5 has loaded {:,}.".format(
-                tree.owner, len(items), ITEMS_USUAL + 1, ITEMS_MAX))
+        if len(items) > ITEMS_MOST:
+            add("warn", "items", "{} holds {:,} things. {:,} is the most we know a PS5 has loaded.".format(
+                tree.owner, len(items), ITEMS_MOST))
         for n in tree.nodes:
             lim = limits.for_item(n.item)
             if lim and n.list == "main" and n.quantity > lim.most and tree.owner in ("Lucia", "Jason"):
@@ -117,6 +117,28 @@ def check(save: Jsav, original: bytes | None = None) -> list[Finding]:
             if sum(p.equipped for p in parts) > 1:
                 add("error", "guns", "%s's %s: %d parts fitted in one slot (%s)" % (
                     g.owner, g.name, sum(p.equipped for p in parts), weapons.slot_label(slot, parts)))
+
+    from . import repair, story
+    some = lambda n, what: "{:,} {}{}".format(n, what, "" if n == 1 else "s")
+    full = [g for who in repair.WHO for g in repair.crowded_guns(save, who) if g["off"] or g["finishes"]]
+    if full:
+        what = " or ".join(x for x, k in (("attachments", "off"), ("finishes", "finishes")) if any(g[k] for g in full))
+        add("warn", "guns", "%s more %s than the game keeps on one. Games have crashed over that. Quick edits can take them off."
+            % ("1 gun has" if len(full) == 1 else "%d guns have" % len(full), what))
+    back = [title for who in repair.WHO for title in repair.clothes_back(save, who).values()]
+    early = [title for title in back if title != repair.STORES]
+    if early:
+        add("warn", "story", "The wardrobes already hold %s from %s. Players got stuck there. Quick edits can take them back."
+            % (some(len(early), "garment"), " and ".join(sorted(set(early)))))
+    if len(back) > len(early):
+        ahead = story.shopping_ahead(save)
+        add("warn", "story", "The wardrobes hold %s from the stores, and %s still to come. Players who owned them all got stuck "
+            "there. Quick edits can take them back." % (some(len(back) - len(early), "garment"),
+                                                        " and ".join(ahead) + (" are" if len(ahead) > 1 else " is")))
+    guns = repair.longarms(save)
+    if guns:
+        add("warn", "story", "Jason owns %d shotguns, rifles and launchers, and Gear Up is still to come. A player who owned "
+            "them all got stuck there. Quick edits can take them back." % len(guns))
 
     from . import wardrobe
     for w in wardrobe.read(save):

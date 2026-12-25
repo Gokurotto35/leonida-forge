@@ -1,5 +1,25 @@
 # Changes
 
+## 1.0.2
+
+**If you used "Own every garment", "Own every gun" or "Own every attachment" in an older version, open that save again.**
+If something in it can crash the game or get a mission stuck, Quick edits now shows a button that puts it right. Players of
+other editors ran into both after edits like these. Save Garage collected the reports and worked out why.
+
+- Clothes that a mission still has to give, and the longarms Gear Up still has to sell Jason, are no longer given early.
+  Owning everything waits until the missions that send you to buy clothes are done
+- Attachments and finishes stay within what the game itself keeps on one gun, and the first attachment in an empty slot is
+  fitted
+- Luxury watches are only added one by one, because owning one early can keep a gang hideout from counting as finished. If
+  that has happened to you, Save Garage's Completion tab can take the watch back out
+- Body armor vests are no longer added: the game keeps only one
+- Only garages the game sells are offered. "Ocean Beach garage" is gone, because the game has no such garage. So are homes
+  from the story, which broke the map for a player, garages that a mission gives, and ones that come with GTA+ or a special
+  edition
+- A hairstyle from the story is left alone, because changing it would leave two kinds of hair in one look
+- Six cars come with a warning: players say the game can crash when ScooterBrothers delivers one after it was added
+- The check on the right says so when a save has one of these problems
+
 ## 1.0.1
 
 - "Fill health items and ammo" now goes up to what the game really holds: 3 vapes, 3 joints, 10 of each Manifestick and
